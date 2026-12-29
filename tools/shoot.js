@@ -1,5 +1,5 @@
-// 크롬을 켜 마우스로 실제로 눌러 가고, 기준 화면을 찍는다. 꾸러미 없음. 앞(1~3일)과 뒤(late, 4~6일), 끝(last, 이레째), 도움(help, 11칸)을 따로 돌린다.
-//   node tools/shoot.js DEV-003 [너비=390] [높이=844] [late | last | help]   → docs/look/S1_DEV-003_after.png …
+// 크롬을 켜 마우스로 실제로 눌러 가고, 기준 화면을 찍는다. 꾸러미 없음. 앞(1~3일)과 뒤(late, 4~6일), 끝(last, 이레째), 도움(help, 11칸), 두 번째 판(again)을 따로 돌린다.
+//   node tools/shoot.js DEV-003 [너비=390] [높이=844] [late | last | help | again]   → docs/look/S1_DEV-003_after.png …
 "use strict";
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
@@ -243,6 +243,83 @@ async function main() {
       await at(3, 3, (g, l) => wet(l) && [R.goal(g, l), null], (g, l) => wet(l) && count(g, wet, "wet") === 2);
       check("움직임 줄이기에서는 색으로 짚기만", (await has("[data-tool=oil].nudge")) && (await js(`document.querySelector("[data-tool=oil]").getAnimations().length`)) === 0);
       record = RECORD.copyText(JSON.parse(await saved()));
+    } else if (part === "again") {
+      const store = (k) => js(`JSON.parse(localStorage.getItem("strangepost.${k}"))`);
+      const nearly = async (day, vows, moves = 99) => { // 그날 저녁(또는 몇 통 넣은 뒤)까지 다 맞힌 판
+        const s = RECORD.begin(SEED), game = R.newGame(SEED);
+        for (;;) {
+          while (!R.dayDone(game) && !(game.day === day && game.today.sent === moves)) {
+            const l = game.pile[0], hand = [R.goal(game, l), R.toolNeeded(l)];
+            s.moves.push([...hand, 0, 1, 0, 0]);
+            R.send(game, ...hand);
+          }
+          if (game.day === day) break;
+          R.nextDay(game);
+        }
+        Object.assign(s, { day, vows, cur: moves === 99 ? null : { at: 0, book: 0 } });
+        if (day === 7) s.readAt = 0;
+        await open("?dev"); // 저장하지 않는 시작 화면에서 바꾼다
+        await js(`localStorage.setItem("strangepost.save", ${JSON.stringify(JSON.stringify(s))})`);
+      };
+      const later = () => js(`[...document.querySelectorAll(".story p")].map((p) => getComputedStyle(p).animationDelay).join()`);
+      await open("");
+      check("처음 하는 사람에게는 줄이 하나씩, 단추는 하나", (await later()) === "0s,1.2s,2.4s" && (await js(`document.querySelectorAll(".foot button").length`)) === 1);
+      const vow = (day, kind) => ({ day, kind, untied: false, at: 0, t: 1 });
+      await nearly(4, [vow(4, "returns")]);
+      await open("");
+      check("하던 판이 있으면 이어서, 처음부터, 기록 복사", (await js(`[...document.querySelectorAll(".foot button")].map((b) => b.innerText).join()`)) === "처음부터,기록 복사,이어서 하기");
+      await js(`navigator.clipboard.writeText = async (t) => { window.copied = t; }`);
+      await tap("[data-do=copy]");
+      await wait(100);
+      record = (await js("window.copied")) || "";
+      check("시작 화면에서도 기록을 복사함", !!RECORD.fromLine(record.trim().split("\n").pop()) && (await text("[data-do=copy]")) === "복사했어요");
+      await tap("[data-do=go]");
+      await until(".evening");
+      await open("");
+      await tap("[data-do=go]");
+      await until(".evening");
+      check("약속을 지킨 저녁의 우표가 한 번만 모임", JSON.stringify((await store("album")).stamps) === JSON.stringify([{ seed: SEED, day: 4, kind: "returns" }]));
+
+      // 마지막 세 통
+      await nearly(3, [], 6);
+      await open("");
+      await tap("[data-do=go]");
+      await until("#letter .paper");
+      await wait(300);
+      const three = [await text("#left"), await has("#left.few"), await js(`document.querySelectorAll("#stack i").length`)].join();
+      await measure("남은 편지 3");
+      await shot("G3");
+      for (let i = 0; i < 2; i++) {
+        const s = await state();
+        await put(R.goal(s, s.pile[0]), R.toolNeeded(s.pile[0]));
+        await ready();
+      }
+      const one = [await text("#left"), await has("#left.few"), await js(`document.querySelectorAll("#stack i").length`)].join();
+      check("3통부터 숫자가 커지고, 마지막 한 통은 더미 없이", three === "3,true,2" && one === "1,true,0", `${three} / ${one}`);
+      await shot("G1");
+
+      // 한 판을 끝낸 뒤의 두 번째 판
+      await js(`localStorage.setItem("strangepost.album", JSON.stringify({ stamps: Array.from({ length: 20 }, (_, i) => ({ seed: 90 + i, day: 4 + (i % 3), kind: ["returns", "closed", "streak"][i % 3] })), done: [99] }))`);
+      await open("");
+      await wait(700);
+      await shot("M2");
+      await measure("우표가 많은 시작 화면");
+      check("끝낸 적이 있으면 세 줄이 한꺼번에, 우표는 16장까지", (await later()) === "0s,0s,0s" && (await js(`document.querySelectorAll(".start .postage").length`)) === 16);
+      await tap("[data-do=again]");
+      await tap("[data-do=again]");
+      await until("#letter .paper");
+      check("새 판을 해도 우표가 남음", (await store("album")).stamps.length === 20);
+      await nearly(3, [], 1);
+      await open("");
+      await tap("[data-do=go]");
+      await until("#letter .paper");
+      await wait(300);
+      check("두 번째 판에는 도구와 공책의 이름이 없음", (await text(".bar")) === "" && (await js(`document.querySelectorAll(".bar button").length`)) === 3);
+      await measure("두 번째 판");
+      await shot("G2");
+      await js(`localStorage.setItem("strangepost.album", "{깨짐")`);
+      await open("");
+      check("모음이 깨져 있어도 열림", (await later()) === "0s,1.2s,2.4s");
     } else if (part === "early") {
       // ---- 시작
       await open();

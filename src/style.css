@@ -39,6 +39,8 @@ svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .foot { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-bottom: 16px; }
 .foot button { min-width: 180px; min-height: 56px; border-radius: 12px; background: var(--paper); box-shadow: 0 3px 0 #0005; font-size: 18px; }
 .foot button:active { transform: translateY(2px); box-shadow: 0 1px 0 #0005; }
+.more { display: flex; align-items: flex-end; gap: 8px; }
+.more button { background: var(--box); min-width: 130px; min-height: 48px; font-size: 16px; }
 .again { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .again button { background: var(--box); min-height: 48px; font-size: 16px; }
 
@@ -67,6 +69,7 @@ svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .day > *, .card > *, .vow > * { min-height: 0; }
 .top { display: flex; justify-content: space-between; align-items: stretch; gap: 12px; }
 .pile { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; white-space: nowrap; }
+.pile b.few { font-size: 34px; line-height: 30px; }
 .pile b { display: inline-block; font-size: 22px; min-width: 1.3em; text-align: right; }
 #stack { width: 84px; display: flex; flex-direction: column; gap: 2px; }
 #stack i { height: 10px; background: #dddbd2; border-bottom: 2px solid #9a988f; }
@@ -166,7 +169,7 @@ svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .won { display: flex; flex-direction: column; gap: 3px; margin-right: auto; }
 .won .postage { width: 30px; height: 33px; padding: 4px 3px; border-width: 2px; }
 .hangs { display: flex; flex-direction: column; justify-content: center; gap: 8px; width: 100%; }
-.hangs .won { flex-direction: row; margin: 0; min-height: 44px; }
+.hangs .won { flex-wrap: wrap; flex-direction: row; margin: 0; min-height: 44px; }
 .hangs .won .postage { width: 40px; height: 44px; padding: 6px 5px; border-width: 3px; }
 .keptline { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .keptline .postage { width: 36px; height: 40px; padding: 5px 4px; border-width: 3px; }

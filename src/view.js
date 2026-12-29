@@ -26,6 +26,23 @@
     } catch { /* 저장이 막힌 브라우저에서도 한 판은 할 수 있다 */ }
   }
 
+  // ---- 판이 바뀌어도 남는 것: 모은 우표와 끝낸 판. 힘이 되는 것은 없다
+  const ALBUM = "strangepost.album";
+  const album = (() => {
+    try {
+      const a = JSON.parse(localStorage.getItem(ALBUM));
+      if (Array.isArray(a.stamps) && Array.isArray(a.done)) return a;
+    } catch { /* 처음 하는 사람으로 본다 */ }
+    return { stamps: [], done: [] };
+  })();
+  function keep(change) {
+    change();
+    try {
+      localStorage.setItem(ALBUM, JSON.stringify(album));
+    } catch { /* 저장이 막힌 브라우저 */ }
+  }
+  const beenHere = () => album.done.some((seed) => seed !== (s || waiting)?.seed); // 앞의 판을 끝낸 적이 있다
+
   let s = null; // 판의 기록
   let g = null; // 규칙이 다시 푼 판
   let waiting = null; // 시작 화면에서 아직 시작하지 않은 판
@@ -119,9 +136,10 @@
     s = null;
     g = mine ? R.replay(mine) : R.newGame(seed || newSeed());
     waiting = mine || RECORD.begin(g.seed);
-    show("start", `<div class="hangs">${readWall()}${stampsWon()}</div>
-      <div class="story">${T.start.map((t, i) => `<p style="animation-delay:${i * D.time.line}ms">${t}</p>`).join("")}</div>
-      <div class="foot">${mine ? `${againButton()}<button class="next" data-do="go">${T.resume}</button>` : `<button class="next" data-do="go">${T.begin}</button>`}</div>`);
+    const all = album.stamps.slice(-D.albumShown).map((x) => postage(x.kind)).join("");
+    show("start", `<div class="hangs">${readWall()}<div class="won">${all}</div></div>
+      <div class="story">${T.start.map((t, i) => `<p style="animation-delay:${beenHere() ? 0 : i * D.time.line}ms">${t}</p>`).join("")}</div>
+      <div class="foot">${mine ? `<div class="more">${againButton()}<button data-do="copy">${T.copy}</button></div><button class="next" data-do="go">${T.resume}</button>` : `<button class="next" data-do="go">${T.begin}</button>`}</div>`);
   }
   const newSeed = () => 1 + Math.floor(Math.random() * 999999);
   const againButton = () => `<div class="again"><p class="note" hidden>${T.againNote}</p><button data-do="again">${T.again}</button></div>`;
@@ -216,6 +234,7 @@
   }
   function ending() {
     s.cur = null;
+    if (!album.done.includes(s.seed)) keep(() => album.done.push(s.seed));
     save();
     show("end", `<h1>${T.replied}</h1>
       <div class="alphabet"><h2>${T.alphabet}</h2><div>${D.letterOnWall.map((w) => `<span>${glyph(w, "lit")}${meaningPic(w === "turn" ? g.turnMeans : w)}</span>`).join("")}</div>${stampsWon()}</div>
@@ -241,7 +260,7 @@
   }
   const firstDayOf = (t) => 1 + D.days.findIndex((d) => d.tools.includes(t));
   // 나온 날과 다음 날에만 이름을 붙인다
-  const named = (day) => g.day - day <= 1;
+  const named = (day) => g.day - day <= 1 && !beenHere();
   const cloth = `<span class="cloth"></span>`;
 
   function dayScreen(opening) {
@@ -302,7 +321,8 @@
   function drawPile(n = g.pile.length) {
     if (g.reading) return; // 답장은 더미가 없다
     $("#left").textContent = n;
-    const thick = n ? 1 + D.pileSteps.filter((x) => n >= x).length : 0;
+    $("#left").classList.toggle("few", n <= D.fewLeft);
+    const thick = n > 1 ? 1 + D.pileSteps.filter((x) => n >= x).length : 0; // 마지막 한 통은 책상에 혼자
     $("#stack").innerHTML = "<i></i>".repeat(thick);
   }
 
@@ -529,6 +549,7 @@
   function evening() {
     const today = Object.keys(g.lit).filter((w) => g.lit[w] === g.day);
     const won = kept().find((v) => v.day === g.day);
+    if (won && !album.stamps.some((x) => x.seed === s.seed && x.day === won.day)) keep(() => album.stamps.push({ seed: s.seed, day: won.day, kind: won.kind }));
     save();
     show("evening", `<div class="hangs">${readWall()}${stampsWon()}</div>
       <div class="sums">${won ? `<p class="keptline">${postage(won.kind)}${T.kept}</p>` : ""}<p>${say(T.sent, g.today.sent)}</p><p>${say(T.returned, g.today.returns)}</p></div>
@@ -544,7 +565,7 @@
 
   // ---- 기록 복사
   async function copy() {
-    const text = RECORD.copyText(s), button = $("[data-do=copy]");
+    const text = RECORD.copyText(s || waiting), button = $("[data-do=copy]");
     let done = false;
     try {
       await navigator.clipboard.writeText(text);
