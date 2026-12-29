@@ -61,9 +61,8 @@
     across: "M8 50H78 M58 28L80 50L58 72 M92 16V84 M8 16V34 M8 66V84",
     flap: "M4 6L50 50L96 6",
     arrow: "M10 50H86 M62 26L88 50L62 74",
-    oil: "M18 12H64L82 30V88H18Z M64 12V30H82 M50 38Q68 60 50 72Q32 60 50 38Z",
-    drop: "M50 8Q92 62 50 92Q8 62 50 8Z",
-    waves: "M0 20Q12 8 25 20T50 20T75 20T100 20 M0 50Q12 38 25 50T50 50T75 50T100 50 M0 80Q12 68 25 80T50 80T75 80T100 80",
+    oil: "M14 12H66L86 32V88H14Z M66 12V32H86 M50 34C55 46 65 53 65 63A15 15 0 0 1 35 63C35 53 45 46 50 34Z",
+    drop: "M50 6C60 30 80 44 80 64A30 30 0 0 1 20 64C20 44 40 30 50 6Z",
     pad: "M28 74Q10 72 14 54Q16 42 30 42Q34 22 54 26Q70 28 72 44Q90 46 88 62Q86 74 72 74Z",
     book: "M22 12H80V88H22Z M36 12V88 M48 34H68 M48 50H68",
     none: "M10 24H90V78H10Z M10 24L50 56L90 24", // 도구를 안 입힌 편지
@@ -290,7 +289,7 @@
     // 같은 구멍의 같은 결과는 한 번만 찍힌다
     const stamps = new Map(l.tried.map((t) => [t.place, t.verdict !== "place"]));
     box.innerHTML = `${harm === "loose" ? `<i class="sheet a"></i><i class="sheet b"></i><i class="sheet c"></i>` : ""}<div class="paper">
-      ${l.from ? `<span class="postmark">${glyph(l.from, "from")}${pic("waves", "waves", 5)}</span>` : ""}${l.reply ? pic("flap", "flapline", 2) : glyph(l.to, "to", D.stroke.big)}
+      ${l.from ? `<span class="postmark">${glyph(l.from, "from")}</span>` : ""}${l.reply ? pic("flap", "flapline", 2) : glyph(l.to, "to", D.stroke.big)}
       ${l.mark ? `<span class="tag">${glyph(l.mark, "mark")}</span>` : ""}
       ${l.turn ? `<span class="tag turn">${glyph("turn", "mark")}</span>` : ""}
       <div class="stamps ${stamps.size > 4 ? "many" : ""}">${[...stamps].map(([p, right]) => stamp(p, right)).join("")}</div>
