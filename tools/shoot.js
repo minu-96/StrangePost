@@ -1,5 +1,5 @@
-// 크롬을 켜 마우스로 실제로 눌러 가고, 기준 화면을 찍는다. 꾸러미 없음. 앞(1~3일)과 뒤(late, 4~6일), 끝(last, 이레째)을 따로 돌린다.
-//   node tools/shoot.js DEV-003 [너비=390] [높이=844] [late | last]   → docs/look/S1_DEV-003_after.png …
+// 크롬을 켜 마우스로 실제로 눌러 가고, 기준 화면을 찍는다. 꾸러미 없음. 앞(1~3일)과 뒤(late, 4~6일), 끝(last, 이레째), 도움(help, 11칸)을 따로 돌린다.
+//   node tools/shoot.js DEV-003 [너비=390] [높이=844] [late | last | help]   → docs/look/S1_DEV-003_after.png …
 "use strict";
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
@@ -68,6 +68,12 @@ async function main() {
       const r = await send("Page.captureScreenshot", { format: "png" });
       fs.mkdirSync(look, { recursive: true });
       fs.writeFileSync(path.join(look, `${n}_${name}${main ? "" : `_${W}x${H}`}_after.png`), Buffer.from(r.result.data, "base64"));
+      if (!main || !/^S[1-5]$/.test(n)) return;
+      // DEV-007: 글을 모두 지운 같은 그림
+      await js(`document.head.insertAdjacentHTML("beforeend", '<style id="mute">*{-webkit-text-fill-color:transparent!important}</style>')`);
+      const muted = await send("Page.captureScreenshot", { format: "png" });
+      await js(`document.getElementById("mute").remove()`);
+      fs.writeFileSync(path.join(look, `${n}x_${name}_after.png`), Buffer.from(muted.result.data, "base64"));
     };
     const has = (sel) => js(`!!document.querySelector(${JSON.stringify(sel)})`);
     const text = (sel) => js(`document.querySelector(${JSON.stringify(sel)})?.innerText.trim() || ""`);
@@ -151,7 +157,93 @@ async function main() {
       check("새것이 나온 뒤 처음 누른 것이 남음", all.map((n) => n.what).join() === want && all.every((n) => n.first), JSON.stringify(all));
     };
 
-    if (part === "early") {
+    if (part === "help") {
+      // 어떤 편지를 몇 번 틀린 자리의 저장을 만들어 연다
+      const at = async (seed, day, wrong, stop) => {
+        const s = RECORD.begin(seed), game = R.newGame(seed);
+        for (;;) {
+          if (R.dayDone(game)) R.nextDay(game);
+          const l = game.pile[0];
+          if (game.day === day && stop(game, l)) break;
+          const hand = (game.day === day && wrong(game, l)) || [R.goal(game, l), R.toolNeeded(l)];
+          s.moves.push([...hand, 0, 1, 0, 0]);
+          R.send(game, ...hand);
+        }
+        s.day = game.day;
+        for (let d = 4; d <= s.day; d++) s.vows.push({ day: d, kind: null, untied: false, at: 0, t: 1 });
+        s.cur = { at: 0, book: 0 };
+        await open("");
+        await js(`localStorage.setItem("strangepost.save", ${JSON.stringify(JSON.stringify(s))})`);
+        await open("");
+        await tap("[data-do=go]");
+        await until("#letter .paper");
+        await wait(450);
+        return JSON.parse(await saved()).cur.help;
+      };
+      const seedOf = (means) => { let n = 1; while (R.newGame(n).turnMeans !== means) n++; return n; };
+      const count = (g, is, v) => g.history.filter((h) => is(h.letter) && h.verdict === v).length;
+      const cat = () => js(`document.querySelector(".cat").className`);
+
+      // 첫 편지: 8, 14, 22초. 기다리는 시간만 줄여 본다
+      await open("?seed=7");
+      check("첫 편지의 도움은 8, 14, 22초", D.helpAt.first.join() === "8,14,22" && (await js("DATA.helpAt.first.join()")) === "8,14,22");
+      await js("void (DATA.helpAt.first = [1, 2.5, 5.5])");
+      await tap("[data-do=go]");
+      await until("#letter .paper");
+      await wait(500);
+      check("고양이는 졸고 있고 도움이 없음", (await cat()) === "cat" && !(await has(".hand, .helpnote, .nudge")));
+      const lean = await js(`(async()=>{let y=0;const t=performance.now();while(performance.now()-t<1300){y=Math.min(y,new DOMMatrix(getComputedStyle(document.querySelector("#letter")).transform).m42);await new Promise(requestAnimationFrame)}return y})()`);
+      check("1단계: 편지가 구멍 쪽으로 기움", lean < -10, lean.toFixed(0) + "px");
+      await until(".hand");
+      await wait(900);
+      await shot("P1");
+      check("2단계: 손이 끌어 보임", true);
+      await until(".helpnote", 6000);
+      check("3단계: 글 한 줄", (await text(".helpnote")) === "편지를 구멍에 넣어 보세요");
+      await shot("P1t");
+      await measure("첫 편지의 도움");
+      await put("sea");
+      await ready();
+      check("넣으면 도움이 사라지고 기록에 남음", !(await has(".hand, .helpnote")) && JSON.parse(await saved()).moves[0][5] === "first3");
+
+      // 곳 글자
+      let help = await at(3, 2, (g, l) => g.today.returns < 2 && [R.chutes(g).find((p) => p !== l.to), null], (g) => g.today.returns === 2);
+      check("곳 글자를 이어서 2번: 공책이 들썩임", help === "place1" && (await has(".book.nudge")) && (await cat()) === "cat");
+      await shot("Hplace");
+      await tap(".thing.book");
+      check("공책을 열면 들썩임이 멈춤", !(await has(".nudge")));
+
+      // 다루는 표시
+      const wet = (l) => l.mark === "wet";
+      for (const n of [2, 3]) {
+        help = await at(3, 3, (g, l) => wet(l) && [R.goal(g, l), null], (g, l) => wet(l) && count(g, wet, "wet") === n);
+        check(`다루는 표시 ${n}번`, help === "mark" + (n - 1) && (await has("[data-tool=oil].nudge")) && (await cat()) === (n === 2 ? "cat" : "cat up look"));
+        await shot("Hmark" + n);
+      }
+      // 돌리는 표시: 뜻 둘
+      for (const means of ["back", "across"])
+        for (const n of [2, 3, 4]) {
+          help = await at(seedOf(means), 5, (g, l) => l.turn && [l.to, null], (g, l) => l.turn && count(g, (x) => x.turn, "place") === n);
+          const clue = await has(means === "back" ? ".postmark.guide" : ".across-line");
+          const words = await text(".helpnote");
+          check(`돌리는 표시 ${n}번 (${means})`, help === "turn" + (n - 1) && (await cat()) === "cat up point" && clue === n >= 3 && words === (n < 4 ? "" : means === "back" ? "돌려보내라는 표시 같다" : "맞은편으로 보내라는 표시 같다"), words);
+          if (n !== 3 || means === "across") await wait(300);
+          await shot(`Hturn${n}${means}`);
+          await measure(`돌리는 표시 ${n}`);
+        }
+      // 포갠 글자
+      for (const n of [2, 3]) {
+        help = await at(3, 6, (g, l) => D.joined[l.to] && [R.opposite(l.to), null], (g, l) => D.joined[l.to] && count(g, (x) => D.joined[x.to], "place") === n);
+        check(`포갠 글자 ${n}번`, help === "joined" + (n - 1) && (await has("#letter .to.guide")) && (await js(`document.querySelectorAll(".chute.guide").length`)) === (n === 2 ? 0 : 2) && (await cat()) === "cat");
+        await wait(200);
+        await shot("Hjoined" + n);
+      }
+      // 움직임 줄이기: 움직이지 않고 짚기만
+      await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+      await at(3, 3, (g, l) => wet(l) && [R.goal(g, l), null], (g, l) => wet(l) && count(g, wet, "wet") === 2);
+      check("움직임 줄이기에서는 색으로 짚기만", (await has("[data-tool=oil].nudge")) && (await js(`document.querySelector("[data-tool=oil]").getAnimations().length`)) === 0);
+      record = RECORD.copyText(JSON.parse(await saved()));
+    } else if (part === "early") {
       // ---- 시작
       await open();
       if (main) await wait(3200);
@@ -290,7 +382,7 @@ async function main() {
           tricked.wet = 3;
           tool = null; // 젖음으로 두 번째 망가짐
         }
-        const help = R.markHelp(g, l), shown = await js(`document.querySelector(".nudge")?.dataset.tool || ""`);
+        const { kind, stage } = R.helpFor(g, l), help = kind === "mark" ? stage : 0, shown = await js(`document.querySelector(".nudge[data-tool]")?.dataset.tool || ""`);
         if (help && !helped) await shot("N3");
         helped ||= help > 0;
         if (shown !== (help ? D.toolFor[l.mark] : "")) badHelp.push(`${l.mark} ${help} ${shown}`);
@@ -317,7 +409,7 @@ async function main() {
 
       check("셋째 날 저녁에서 넷째 날로 갈 수 있음", (await text(".foot")) === "다음 날");
       record = RECORD.copyText(JSON.parse(await saved()));
-      check("나온 도움이 젖음 줄에만 적힘", /젖음 \|.*\| 1 \| [^|]*\|$/m.test(record) && (record.match(/^\| A .*\| 1 \| [^|]*\|$/gm) || []).length === 1);
+      check("나온 도움이 젖음 줄에 적히고 깨짐 줄에는 없음", /젖음 \|.*\| 1 \| [^|]*\|$/m.test(record) && /깨짐 \|.*\| 0 \| [^|]*\|$/m.test(record));
       counted(["편지 넣기", "곳 글자: 산", "곳 글자: 숲", "곳 글자: 마을", "공책", "다루는 표시: 젖음", "다루는 표시: 깨짐"]);
       news("start,chutes,book,tools");
     } else {

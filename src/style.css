@@ -1,5 +1,5 @@
 /* 임시 그림: 회색과 종이색만. 색과 분위기(FEEL-02, FEEL-03)는 재미 관문 뒤에 정한다 */
-:root { --room: #8b8d8f; --wood: #7a7c7e; --box: #a9abac; --paper: #fffdf6; --old: #c9c7bf; --ink: #26282a; --dim: #55585b; }
+:root { --room: #8b8d8f; --wood: #7a7c7e; --box: #a9abac; --paper: #fffdf6; --old: #c9c7bf; --ink: #26282a; --dim: #55585b; --guide: #e08a1e; }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: #5d5f61; color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; -webkit-text-size-adjust: 100%; }
 [hidden] { display: none !important; }
@@ -145,7 +145,7 @@ svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .thing span:not(.cloth) { font-size: 16px; line-height: 20px; }
 .thing[aria-pressed=true] { background: #dcdedf; outline: 3px solid var(--ink); outline-offset: -3px; }
 .book { margin-left: auto; }
-@media (prefers-reduced-motion: reduce) { .thing.nudge { transform: translateY(-10px); } }
+
 
 /* 끈이 묶인 공책 */
 .tied::before { content: ""; position: absolute; inset: 0; background: linear-gradient(#6b4f2f, #6b4f2f) 50% 38% / 100% 4px no-repeat, linear-gradient(#6b4f2f, #6b4f2f) 50% 0 / 4px 100% no-repeat; }
@@ -168,6 +168,36 @@ svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .hangs .won .postage { width: 40px; height: 44px; padding: 6px 5px; border-width: 3px; }
 .keptline { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .keptline .postage { width: 36px; height: 40px; padding: 5px 4px; border-width: 3px; }
+
+/* 도움: 안내색은 여기에만 쓴다 */
+.nudge { box-shadow: 0 0 0 3px var(--guide), 0 3px 0 #0004; }
+.helpnote { position: absolute; left: 50%; bottom: 40%; transform: translateX(-50%); z-index: 9; white-space: nowrap; padding: 10px 16px; border-radius: 10px; background: var(--ink); color: #fff; pointer-events: none; }
+.hand { position: absolute; left: 0; top: 0; width: 56px; height: 56px; z-index: 9; pointer-events: none; fill: #fffdf6; stroke: var(--guide); stroke-width: 6; stroke-linejoin: round; }
+.across-line { position: absolute; z-index: 4; height: 6px; margin-top: -3px; background: var(--guide); border-radius: 3px; pointer-events: none; }
+.across-line::after { content: ""; position: absolute; right: -6px; top: -9px; border: 12px solid transparent; border-left-color: var(--guide); border-right-width: 0; }
+.across-line.left::after { right: auto; left: -6px; border-left-width: 0; border-right: 12px solid var(--guide); border-left-color: transparent; }
+.postmark.guide { border-color: var(--guide); box-shadow: 0 0 0 3px var(--guide); }
+.chute.guide { box-shadow: 0 0 0 3px var(--guide), 0 3px 0 #0004; }
+#letter .to.guide { color: var(--ink); filter: drop-shadow(0 0 1px var(--guide)) drop-shadow(0 0 2px var(--guide)); }
+
+/* 고양이: 졸 때는 책상과 비슷한 밝기라 눈에 안 띈다 */
+.desk { position: relative; }
+.cat { position: absolute; right: -4px; bottom: 0; width: 76px; height: 76px; }
+.cat svg { position: absolute; inset: 0; }
+.cat .fur { fill: #717375; }
+.cat .line { fill: none; stroke: #4c4e50; stroke-width: 3; stroke-linecap: round; }
+.cat .paw { fill: none; stroke: #4a4c4e; stroke-width: 11; stroke-linecap: round; opacity: 0; }
+.cat .sit, .cat.up .doze { display: none; }
+.cat.up .sit { display: block; }
+.cat.up .fur { fill: #4a4c4e; }
+.cat.up .line { stroke: var(--paper); }
+.cat.up { z-index: 4; }
+.cat.look { bottom: -6px; }
+.cat.look .head { transform-origin: 46px 50px; animation: look 2.4s infinite; }
+@keyframes look { 0%, 35% { transform: rotate(18deg); } 50%, 85% { transform: rotate(-38deg) translateY(4px); } 100% { transform: rotate(18deg); } }
+.cat.point { bottom: auto; top: 14px; }
+.cat.point .paw { opacity: 1; animation: point 1.2s infinite; transform-origin: 46px 66px; }
+@keyframes point { 0%, 60%, 100% { transform: none; } 30% { transform: rotate(8deg); } }
 
 /* 이레째: 시작 화면과 같은 구도. 책상 위의 편지 한 통 */
 .read { display: grid; grid-template-rows: 1fr auto 244px; gap: 14px; }
@@ -236,4 +266,4 @@ svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .dev { position: absolute; left: 0; top: 0; z-index: 30; display: flex; gap: 2px; background: #000b; padding: 2px; font: 12px monospace; }
 .dev input, .dev button { font: 12px monospace; padding: 4px 6px; background: #fff; color: #000; }
 .see .glyph::after { content: attr(data-word); position: absolute; font: 11px monospace; background: #ff0; color: #000; }
-@media (prefers-reduced-motion: reduce) { .story p, .cloth, .tock, .alphabet { animation-duration: 1ms; animation-delay: 0s !important; } .wall { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .story p, .cloth, .tock, .alphabet, .cat .head, .cat .paw { animation-duration: 1ms; animation-delay: 0s !important; } .wall { transition: none; } }

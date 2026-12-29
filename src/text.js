@@ -8,6 +8,8 @@ const TEXT = {
   left: "남은 편지",
   tools: { oil: "기름종이", pad: "솜", string: "끈" },
   book: "공책",
+  // 도움의 마지막 단계
+  help: { first: "편지를 구멍에 넣어 보세요", back: "돌려보내라는 표시 같다", across: "맞은편으로 보내라는 표시 같다" },
   vow: "오늘의 약속",
   vows: { returns: "되돌아온 편지 {n}통까지", closed: "공책 덮고, {n}통까지", streak: "{n}통 이어서 한 번에" },
   noVow: "그냥 시작",

@@ -32,6 +32,7 @@
   let tool = null; // 지금 입힌 것
   let screen = "start";
   let busy = null; // 결과가 나오는 동안 { finish }
+  let drag = null; // 끌고 있는 편지
   let since = null; // 화면이 보이기 시작한 때
 
   // ---- 시간: 화면이 보이는 동안만
@@ -48,8 +49,9 @@
     sea: "M5 30Q16 14 27.5 30T50 30T72.5 30T95 30 M5 54Q16 38 27.5 54T50 54T72.5 54T95 54 M5 78Q16 62 27.5 78T50 78T72.5 78T95 78",
     wood: "M20 34L34 68H6Z M20 68V84 M50 16L64 68H36Z M50 68V84 M80 34L94 68H66Z M80 68V84",
     town: "M8 82V52L28 32L48 52V82Z M54 82V42L74 22L94 42V82Z M24 82V66H32V82 M70 82V64H78V82",
-    isle: "M26 50L42 12L54 34 M48 50L62 22L78 50 M22 50H82 M5 68Q16 54 27.5 68T50 68T72.5 68T95 68 M5 88Q16 74 27.5 88T50 88T72.5 88T95 88",
-    cabin: "M50 4L74 40H26Z M50 40V50 M22 94V66L50 48L78 66V94Z M43 94V78H57V94",
+    // 포갠 구멍은 위와 아래를 나눠 그린다(도움에서 따로 빛난다)
+    isle: "M26 50L42 12L54 34 M48 50L62 22L78 50 M22 50H82|M5 68Q16 54 27.5 68T50 68T72.5 68T95 68 M5 88Q16 74 27.5 88T50 88T72.5 88T95 88",
+    cabin: "M50 4L74 40H26Z M50 40V50|M22 94V66L50 48L78 66V94Z M43 94V78H57V94",
     string: "M50 50Q22 20 20 40Q20 58 50 50Q78 20 80 40Q80 58 50 50 M50 50L34 86 M50 50L66 86",
     streak: "M8 54L24 72L46 30 M46 58L58 72L88 28",
     closed: "M22 12H80V88H22Z M36 12V88 M22 50H80 M50 12V88",
@@ -68,7 +70,7 @@
   };
   const svg = (inner, cls = "", w = 6) =>
     `<svg class="${cls}" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
-  const pic = (name, cls, w) => svg(`<path d="${PIC[name]}"/>`, cls, w);
+  const pic = (name, cls, w) => svg(PIC[name].split("|").map((d) => `<path d="${d}"/>`).join(""), cls, w);
   // 이 마을 글자. 포갠 글자는 두 글자를 위아래로
   function glyph(word, cls = "", w = D.stroke.small) {
     const parts = R.partsOf(word);
@@ -104,7 +106,7 @@
 
   // ---- 화면
   function show(name, html) {
-    stopNudge();
+    stopHelp();
     screen = name;
     app.className = name;
     app.innerHTML = html;
@@ -251,7 +253,7 @@
     show("day", `
       <div class="top">${wall()}${stampsWon()}${g.reading ? "" : `<div class="pile" data-what="pile"><p>${T.left} <b id="left"></b></p><div id="stack"></div></div>`}</div>
       <div class="chutes">${R.chutes(g).map(chute).join("")}<button class="page" data-do="page" data-what="page" hidden></button></div>
-      <div class="desk"><div id="letter" data-what="letter"></div></div>
+      <div class="desk"><div id="letter" data-what="letter"></div>${CAT}</div>
       <div class="bar">${R.tools(g).map((t) => `<button class="thing" data-tool="${t}" data-what="tool:${t}" aria-pressed="false">${pic(t)}${named(firstDayOf(t)) ? `<span>${T.tools[t]}</span>` : ""}${fresh.tools.includes(t) ? cloth : ""}</button>`).join("")}
         ${tied() ? `<p class="tienote" hidden>${T.tied}</p>` : ""}${g.day >= 2 ? `<button class="thing book ${tied() ? "tied" : ""}" data-do="book" data-what="book">${pic("book")}${named(2) ? `<span>${T.book}</span>` : ""}${fresh.book ? cloth : ""}</button>` : ""}</div>`);
     if (opening) {
@@ -268,14 +270,17 @@
     if (!keep || !s.cur) s.cur = { at: clock(), book: 0 };
     drawLetter();
     drawPile();
-    s.cur.help = R.markHelp(g, g.pile[0]);
-    if (s.cur.help) nudge(D.toolFor[g.pile[0].mark]);
+    showHelp();
     save();
     move($("#letter"), [{ transform: "translateY(16px)", opacity: 0 }, { transform: "none", opacity: 1 }], 100);
   }
 
   const CRACKS = `<svg class="cracks" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M74 21L62 30L64 38 M62 30L52 27 M83 34L76 44L80 54 M76 44L68 46" vector-effect="non-scaling-stroke"/></svg>`;
   // 가로세로로 묶고 위에서 매듭. 가운데 글자는 비켜 간다
+  // 옆자리 책상의 고양이(임시 그림). 평소에는 존다
+  const CAT = `<div class="cat" data-what="cat"><svg class="doze" viewBox="0 0 100 100" aria-hidden="true"><path class="fur" d="M6 84Q2 56 34 54Q42 46 62 48Q96 52 96 80Q96 90 84 90H18Q8 90 6 84Z M12 62L12 44L24 55Z M30 54L38 42L42 56Z"/><path class="line" d="M15 71Q19 75 23 71 M31 71Q35 75 39 71 M94 82Q78 94 50 86"/></svg>
+    <svg class="sit" viewBox="0 0 100 100" aria-hidden="true"><path class="fur" d="M38 92Q32 60 50 48Q78 50 84 78Q86 92 76 92Z M80 88Q98 84 92 62Q88 58 86 64Q88 76 76 80Z"/><path class="paw" d="M46 66L12 44"/><g class="head"><path class="fur" d="M24 36Q24 18 44 18Q64 18 64 36Q64 54 44 54Q24 54 24 36Z M27 27L26 6L41 19Z M48 19L61 6L62 27Z"/><path class="line" d="M35 33V39 M51 33V39 M41 44H47"/></g></svg></div>`;
+  const HAND = `<svg class="hand" viewBox="0 0 100 100" aria-hidden="true"><path d="M40 92L22 62Q18 52 28 54L36 62V18Q36 8 44 8Q52 8 52 18V44Q72 44 80 54Q84 70 74 92Z"/></svg>`;
   const STRING = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M0 22H100 M80 0V100 M80 22Q66 2 62 12Q62 22 80 22Q94 2 98 12Q98 22 80 22 M80 22L70 36 M80 22L90 36" vector-effect="non-scaling-stroke"/></svg>`;
   const HARM = { wet: "wet", break: "break", loose: "loose", stuck: "stuck" };
   function drawLetter(l = g.pile[0]) {
@@ -311,7 +316,7 @@
     $(".tienote")?.setAttribute("hidden", "");
     const at = s.cur.at, spent = RECORD.tenth(clock() - at);
     s.moves.push([place, tool, at, spent, s.cur.book, s.cur.help || 0]);
-    stopNudge();
+    stopHelp();
     const r = R.send(g, place, tool);
     s.cur = null;
     save();
@@ -392,22 +397,107 @@
     });
   }
 
-  // 맞는 도구가 들썩인다. 도구를 누르거나 편지를 넣을 때까지 가끔 다시
-  let nudging = null;
-  function nudge(t) {
-    stopNudge();
-    const thing = $(`[data-tool="${t}"]`);
+  // ---- 막혔을 때의 도움. 언제 무엇이 나올지는 규칙이 정하고(R.helpFor), 여기서는 몸짓만
+  let helping = [];
+  // 몸짓은 가끔 되풀이한다. 움직임을 줄이면 안내색으로 짚기만 한다
+  function repeat(f) {
+    if (calm.matches) return;
+    f();
+    helping.push(setInterval(f, D.time.nudge));
+  }
+  function stopHelp() {
+    helping.forEach(clearInterval);
+    helping = [];
+    settle();
+    app.querySelectorAll(".helpnote, .hand, .across-line").forEach((e) => e.remove());
+    app.querySelectorAll(".guide").forEach((e) => e.classList.remove("guide"));
+    const cat = $(".cat");
+    if (cat) cat.className = "cat";
+    if (watching) clearInterval(watching);
+    watching = null;
+  }
+  let watching = null; // 첫 편지를 기다리는 시계
+  // 들썩이던 것을 눌렀다
+  function settle() {
+    for (const e of app.querySelectorAll(".nudge")) {
+      e.classList.remove("nudge");
+      e.getAnimations().forEach((x) => x.cancel());
+    }
+  }
+  function nudge(thing) {
     if (!thing) return;
     thing.classList.add("nudge");
-    const hop = () => thing.animate([0, -10, 0, -6, 0].map((y, i) => ({ transform: `translateY(${y}px) rotate(${[0, -5, 5, -3, 0][i]}deg)` })), { duration: 600, delay: 300 });
-    if (calm.matches) return; // 움직임을 줄이면 들린 채로 있다
-    hop();
-    nudging = setInterval(hop, D.time.nudge);
+    repeat(() => thing.classList.contains("nudge") && thing.animate([0, -10, 0, -6, 0].map((y, i) => ({ transform: `translateY(${y}px) rotate(${[0, -5, 5, -3, 0][i]}deg)` })), { duration: 600, delay: 300 }));
   }
-  function stopNudge() {
-    clearInterval(nudging);
-    nudging = null;
-    $(".nudge")?.classList.remove("nudge");
+  const pulse = (el, delay = 0) => el.animate([{ color: "" }, { color: "var(--guide)", offset: 0.3 }, { color: "var(--guide)", offset: 0.6 }, { color: "" }], { duration: 900, delay });
+  function note(text) {
+    if (!$(".helpnote")) app.insertAdjacentHTML("beforeend", `<p class="helpnote">${text}</p>`);
+  }
+
+  function showHelp() {
+    const l = g.pile[0], cat = $(".cat");
+    if (!g.moves.length) return waitFirst();
+    const { kind, stage } = R.helpFor(g, l);
+    const quiet = kind === "place" && tied(); // 스스로 덮은 공책은 권하지 않는다
+    s.cur.help = stage && !quiet ? kind + stage : 0;
+    if (!s.cur.help) return;
+    if (kind === "place") nudge($(".thing.book"));
+    if (kind === "mark") {
+      nudge($(`[data-tool="${D.toolFor[l.mark]}"]`));
+      if (stage >= 2) cat.classList.add("up", "look");
+    }
+    if (kind === "turn") {
+      cat.classList.add("up", "point");
+      if (stage >= 2) turnClue(l);
+      if (stage >= 3) note(T.help[g.turnMeans]);
+    }
+    if (kind === "joined") joinedClue(stage);
+  }
+  // 첫 편지를 안 넣고 있으면: 편지가 기울고, 손이 끌어 보이고, 글 한 줄
+  function waitFirst() {
+    watching = setInterval(() => {
+      if (!s?.cur || g.moves.length || drag) return;
+      const spent = clock() - s.cur.at, stage = D.helpAt.first.filter((x) => spent >= x).length;
+      const was = s.cur.help ? +String(s.cur.help).slice(5) : 0;
+      if (stage <= was) return;
+      s.cur.help = "first" + stage;
+      const box = $("#letter");
+      if (stage >= 1) repeat(() => !drag && !$(".hand") && box.animate([{ transform: "none" }, { transform: "translateY(-18px) rotate(-3deg)", offset: 0.4 }, { transform: "none" }], 900));
+      if (stage === 2) {
+        app.insertAdjacentHTML("beforeend", HAND);
+        const hand = $(".hand"), from = box.getBoundingClientRect(), to = $(".chutes").getBoundingClientRect(), room = app.getBoundingClientRect();
+        const spot = (x, y) => `translate(${x - room.x - 20}px, ${y - room.y}px)`;
+        const start = spot(from.x + from.width / 2, from.y + from.height / 2);
+        hand.animate([{ transform: start, opacity: 0 }, { transform: start, opacity: 1, offset: 0.2 }, { transform: spot(to.x + to.width / 2, to.y + 70), opacity: 1, offset: 0.8 }, { transform: spot(to.x + to.width / 2, to.y + 70), opacity: 0 }], { duration: 2200, fill: "both" }).finished.then(() => hand.remove(), () => {});
+      }
+      if (stage === 3) note(T.help.first);
+    }, 250);
+  }
+  // 돌려보냄이면 보낸 곳이 두 번 빛나고, 건너보냄이면 받는 곳의 구멍에서 맞은편으로 선이 지나간다
+  function turnClue(l) {
+    if (g.turnMeans === "back") {
+      const from = $("#letter .postmark");
+      from.classList.add("guide");
+      return repeat(() => { for (const at of [0, 700]) from.animate([{ transform: "scale(1)" }, { transform: "scale(1.25)" }, { transform: "scale(1)" }], { duration: 500, delay: at }); });
+    }
+    const at = (p) => $(`[data-chute="${p}"]`).getBoundingClientRect(), room = app.getBoundingClientRect();
+    const a = at(l.to), b = at(R.opposite(l.to)), y = a.y + a.height * 0.45 - room.y;
+    const x1 = a.x + a.width / 2 - room.x, x2 = b.x + b.width / 2 - room.x;
+    app.insertAdjacentHTML("beforeend", `<span class="across-line ${x2 < x1 ? "left" : ""}" style="left:${Math.min(x1, x2)}px;top:${y}px;width:${Math.abs(x2 - x1)}px"></span>`);
+    const line = $(".across-line");
+    line.style.transformOrigin = x2 < x1 ? "100% 50%" : "0 50%";
+    repeat(() => line.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)", offset: 0.5 }, { transform: "scaleX(1)" }], { duration: 1500, easing: "ease-in-out" }));
+  }
+  // 두 글자가 위아래로 벌어졌다 다시 붙고, 다음에는 구멍 그림의 두 부분도 함께 빛난다
+  function joinedClue(stage) {
+    const parts = [...app.querySelectorAll("#letter .to g")];
+    const holes = stage >= 2 ? [...app.querySelectorAll(".chute .pic")].map((p) => [...p.children]).filter((p) => p.length === 2) : [];
+    $("#letter .to").classList.add("guide");
+    if (stage >= 2) for (const c of app.querySelectorAll(".chute")) if (D.joined[c.dataset.chute]) c.classList.add("guide");
+    repeat(() => parts.forEach((p, i) => {
+      p.animate([{ translate: "0 0" }, { translate: `0 ${i ? 14 : -14}px`, offset: 0.4 }, { translate: `0 ${i ? 14 : -14}px`, offset: 0.6 }, { translate: "0 0" }], { duration: 1400, easing: "ease-in-out" });
+      if (stage >= 2) for (const e of [p, ...holes.map((h) => h[i])]) pulse(e, i * 700);
+    }));
   }
   function glow(el) {
     if (!el) return;
@@ -490,11 +580,11 @@
       const own = n.what === "start" ? kind === "letter" || what.startsWith("chute:") : n.what === "chutes" ? isNewChute : n.what === kind;
       if (own && n.own === null) n.own = RECORD.tenth(now - n.at);
     }
-    if (["none", "wall", "pile"].includes(what)) s.stray++;
+    if (["none", "wall", "pile", "cat"].includes(what)) s.stray++;
     if (!s.moves.length && what !== "letter" && !what.startsWith("chute:")) s.before++;
   }
 
-  let drag = null, skipClick = false;
+  let skipClick = false;
   const chuteAt = (e) => document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.matches?.("[data-chute]"));
   app.addEventListener("pointerdown", (e) => {
     skipClick = false;
@@ -545,7 +635,7 @@
     const open = b.dataset.chute || b.dataset.tool;
     if (b.dataset.chute) return drop(open);
     if (b.dataset.tool) {
-      stopNudge();
+      if ($(".nudge[data-tool]")) settle();
       tool = tool === open ? null : open;
       return drawLetter();
     }
@@ -565,6 +655,7 @@
           b.classList.remove("tied");
           save();
         }
+        if ($(".nudge.book")) settle();
         if ($(".page").hidden) openBook();
         else closeBook();
       },

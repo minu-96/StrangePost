@@ -1,6 +1,6 @@
 // 판의 기록: 저장, 첫판 표, 되짚기. 화면을 모른다
 // 판(session) = { version, seed, day, clock, moves, news, stray, before, cur }
-//   moves: [구멍, 도구, 편지가 놓인 초, 걸린 초, 공책을 열었나(0/1), 나온 도움 단계]
+//   moves: [구멍, 도구, 편지가 놓인 초, 걸린 초, 공책을 열었나(0/1), 나온 도움(0이나 "mark1"처럼 종류와 단계)]
 //   news: 새것이 나온 뒤 처음 누른 것 { what, at, first, after, own }. after, own은 나온 뒤 지난 초(own은 그것을 처음 누른 때)
 //   stray: 꾸밈이나 빈 곳을 누른 수, before: 첫 편지를 넣기 전에 편지와 구멍이 아닌 것을 누른 수
 //   vows: 아침에 고른 약속 { day, kind(null이면 그냥 시작), untied, at, t }
@@ -16,31 +16,33 @@ const RECORD = (() => {
   const begin = (seed) => ({ version: D.version, seed, day: 1, clock: 0, moves: [], news: [], stray: 0, before: 0, vows: [], readAt: null, reads: [], cur: null });
   const tenth = (x) => Math.round(x * 10) / 10;
 
-  // 배울 것마다: 어느 편지가 그것인가, 무엇이 틀림인가, 도구의 도움이 가르친 것인가(곳 글자의 도움으로 세지 않게)
+  // 배울 것마다: 어느 편지가 그것인가, 무엇이 틀림인가, 어느 도움이 가르친 것인가
   const plain = (l) => !l.turn && !D.joined[l.to];
   const LEARN = {
-    mount: { is: (l) => plain(l) && l.to === "mount", wrong: (v) => v === "place" },
-    wood: { is: (l) => plain(l) && l.to === "wood", wrong: (v) => v === "place" },
-    town: { is: (l) => plain(l) && l.to === "town", wrong: (v) => v === "place" },
-    wet: { is: (l) => l.mark === "wet", wrong: (v) => v === "wet", helped: true },
-    break: { is: (l) => l.mark === "break", wrong: (v) => v === "break", helped: true },
-    loose: { is: (l) => l.mark === "loose", wrong: (v) => v === "loose", helped: true },
-    turn: { is: (l) => l.turn, wrong: (v) => v === "place" },
-    joined: { is: (l) => !l.turn && !!D.joined[l.to], wrong: (v) => v === "place" },
+    mount: { is: (l) => plain(l) && l.to === "mount", wrong: (v) => v === "place", helped: "place" },
+    wood: { is: (l) => plain(l) && l.to === "wood", wrong: (v) => v === "place", helped: "place" },
+    town: { is: (l) => plain(l) && l.to === "town", wrong: (v) => v === "place", helped: "place" },
+    wet: { is: (l) => l.mark === "wet", wrong: (v) => v === "wet", helped: "mark" },
+    break: { is: (l) => l.mark === "break", wrong: (v) => v === "break", helped: "mark" },
+    loose: { is: (l) => l.mark === "loose", wrong: (v) => v === "loose", helped: "mark" },
+    turn: { is: (l) => l.turn, wrong: (v) => v === "place", helped: "turn" },
+    joined: { is: (l) => !l.turn && !!D.joined[l.to], wrong: (v) => v === "place", helped: "joined" },
   };
 
   // 첫판 표의 줄. balance.py의 '첫판'에 그대로 붙는다
   function rows(s) {
     const g = R.replay(s);
     if (!g) return [];
-    const steps = g.history.filter((h) => !h.letter.reply).map((h, i) => ({ ...h, at: s.moves[i][2], end: s.moves[i][2] + s.moves[i][3], hint: s.moves[i][5] || 0 }));
+    const steps = g.history.filter((h) => !h.letter.reply).map((h, i) => ({ ...h, at: s.moves[i][2], end: s.moves[i][2] + s.moves[i][3], help: String(s.moves[i][5] || "") }));
+    // 그 종류의 도움이 몇 단계까지 나왔나. 옛 기록의 숫자는 다루는 표시의 것
+    const stageOf = (x, kind) => (/^\d+$/.test(x.help) ? (kind === "mark" ? +x.help : 0) : x.help.startsWith(kind) ? +x.help.slice(kind.length) : 0);
     const onDesk = !R.dayDone(g) && !g.reading && s.cur ? g.pile[0] : null;
     const out = [];
     const add = (name, met, got, wrong, hint, later) =>
       out.push(`| A | ${NAMES[name]} | ${Math.round(met)} | ${got == null ? "" : Math.round(got)} | ${wrong} | ${hint} | ${later} |`);
 
     const first = steps[0];
-    if (first) add("drop", first.at, first.end, s.before, first.hint, "");
+    if (first) add("drop", first.at, first.end, s.before, stageOf(first, "first"), "");
     else if (onDesk) add("drop", s.cur.at, null, s.before, 0, "");
     for (const [name, { is, wrong, helped }] of Object.entries(LEARN)) {
       if (name === "wet") {
@@ -51,7 +53,7 @@ const RECORD = (() => {
         const [vow] = s.vows;
         add("vow", vow.at, vow.t == null ? null : vow.at + vow.t, 0, 0, "");
       }
-      const mine = steps.filter((x) => is(x.letter)).map((x) => ({ ...x, hint: helped ? x.hint : 0 }));
+      const mine = steps.filter((x) => is(x.letter)).map((x) => ({ ...x, hint: stageOf(x, helped) }));
       if (!mine.length) {
         if (onDesk && is(onDesk)) add(name, s.cur.at, null, 0, 0, "");
         continue;

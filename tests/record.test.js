@@ -44,24 +44,22 @@ test("첫판 표: 해내기 전에 틀린 수와 그 뒤의 한 번에", () => {
   // 깨짐은 셋: 틀린 것, 바로 다음에 맞힌 것(처음 해냄), 그 뒤의 것(틀림)
   assert.match(row(s, "다루는 표시: 깨짐"), /\| 1 \| 0 \| 0\/1 \|$/);
 });
-test("도구의 도움: 같은 표시로 두 번 망가지면 나오고, 해낸 뒤에는 안 나옴. 기록에는 그 표시에만", () => {
-  const helps = [];
-  const { s } = playThree((g, l) => {
-    const spoiled = g.history.filter((h) => h.verdict === "wet").length;
-    if (l.mark === "wet") helps.push([spoiled, g.history.some((h) => h.letter.mark === "wet" && h.verdict === "ok"), R.markHelp(g, l)]);
-    else assert.equal(R.markHelp(g, l), 0);
-    return [R.goal(g, l), l.mark === "wet" && spoiled < 2 ? "pad" : R.toolNeeded(l), 2];
-  });
-  assert.ok(helps.some(([, , h]) => h === 1));
-  for (const [spoiled, solved, h] of helps) assert.equal(h, spoiled >= 2 && !solved ? 1 : 0);
-  const g = R.newGame(s.seed); // 나온 도움을 기록에 적어 표를 본다
+test("도움의 단계는 그것을 가르친 줄에만 적힘", () => {
+  const { s, g } = playThree((g, l) => [R.goal(g, l), l.mark === "wet" && g.history.filter((h) => h.verdict === "wet").length < 3 ? "pad" : R.toolNeeded(l), 2]);
+  const h = R.newGame(s.seed);
   s.moves.forEach((m) => {
-    if (R.dayDone(g)) R.nextDay(g);
-    m[5] = R.markHelp(g, g.pile[0]);
-    R.send(g, m[0], m[1]);
+    if (R.dayDone(h)) R.nextDay(h);
+    const { kind, stage } = R.helpFor(h, h.pile[0]);
+    m[5] = stage ? kind + stage : 0;
+    R.send(h, m[0], m[1]);
   });
-  assert.match(row(s, "다루는 표시: 젖음"), /\| 2 \| 1 \|/);
+  assert.equal(g.moves.length, h.moves.length);
+  assert.match(row(s, "다루는 표시: 젖음"), /\| 3 \| 2 \|/);
   for (const n of ["곳 글자: 산", "곳 글자: 숲", "곳 글자: 마을", "다루는 표시: 깨짐"]) assert.match(row(s, n), /\| 0 \| 0 \|/);
+  s.moves[0][5] = "first2";
+  assert.match(row(s, "편지 넣기"), /\| 2 \|  \|$/);
+  s.moves.forEach((m) => m[5] === "mark2" && (m[5] = 1)); // 옛 기록의 숫자
+  assert.match(row(s, "다루는 표시: 젖음"), /\| 1 \|/);
 });
 test("되짚기 한 줄로 같은 판이 다시 풀림", () => {
   const { s, g } = playThree((g, l) => [l.returns ? R.goal(g, l) : "sea", R.toolNeeded(l), 1.5]);

@@ -152,11 +152,32 @@ const RULES = (() => {
     return { verdict, letter: l, lit, dayDone: dayDone(g) };
   }
 
-  // ---- 막혔을 때의 도움: 이 편지의 다루는 표시로 몇 번 망가져 왔나. 한 번 해낸 표시에는 다시 나오지 않는다
-  function markHelp(g, l) {
-    if (!l.mark || g.history.some((h) => h.letter.mark === l.mark && h.verdict === "ok")) return 0;
-    const spoiled = g.history.filter((h) => h.verdict === l.mark).length;
-    return D.helpAt.mark.filter((n) => spoiled >= n).length;
+  // ---- 막혔을 때의 도움. 맨 위의 편지에 나올 것 하나와 단계. 한 번 해낸 것에는 다시 나오지 않는다
+  // turn 돌리는 표시, joined 포갠 글자, mark 다루는 표시, place 곳 글자. 곳을 먼저 본다
+  function helpFor(g, l) {
+    const none = { kind: null, stage: 0 };
+    if (!l || l.reply) return none;
+    const stage = (kind, n) => D.helpAt[kind].filter((x) => n >= x).length;
+    const help = (kind, n) => (stage(kind, n) ? { kind, stage: stage(kind, n) } : null);
+    // 그런 편지를 아직 못 해냈으면 틀린 수, 해냈으면 0
+    const missed = (is, wrong) => {
+      const mine = g.history.filter((h) => is(h.letter));
+      return mine.some((h) => h.verdict === "ok") ? 0 : mine.filter((h) => h.verdict === wrong).length;
+    };
+    const isJoined = (x) => !x.turn && !!D.joined[x.to];
+    if (isJoined(l)) return help("joined", missed(isJoined, "place")) || none;
+    if (g.day > D.helpLastDay) return none;
+    if (l.turn) {
+      const h = help("turn", missed((x) => x.turn, "place"));
+      if (h) return h;
+    } else {
+      // 곳 글자를 이어서 틀린 수. 이 편지의 곳을 이미 아는 때(온전한 도장)는 빼고
+      let row = 0;
+      for (const h of g.history) if (!h.letter.turn && !D.joined[h.letter.to]) row = h.verdict === "place" ? row + 1 : 0;
+      const h = g.day >= 2 && !l.tried.some((t) => t.verdict !== "place") && help("place", row);
+      if (h) return h;
+    }
+    return (l.mark && help("mark", missed((x) => x.mark === l.mark, l.mark))) || none;
   }
 
   // ---- 공책: 본 글자마다 넣어 본 곳과 결과. 뜻은 적지 않는다. 되짚기에서 저절로 나온다
@@ -220,6 +241,6 @@ const RULES = (() => {
     }
   }
 
-  return { newGame, openDay, nextDay, dayDone, chutes, tools, goal, toolNeeded, judge, send, read, readDone, markHelp, vowChoices, vowKept, notebook, toRecord, replay, partsOf, opposite, stream, pick };
+  return { newGame, openDay, nextDay, dayDone, chutes, tools, goal, toolNeeded, judge, send, read, readDone, helpFor, vowChoices, vowKept, notebook, toRecord, replay, partsOf, opposite, stream, pick };
 })();
 if (typeof module !== "undefined") module.exports = RULES;
