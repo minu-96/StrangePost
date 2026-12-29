@@ -1,0 +1,167 @@
+// 낯선 우체국의 규칙과 되짚기. 화면을 모른다. 브라우저에서는 RULES, Node에서는 module.exports
+"use strict";
+const RULES = (() => {
+  const D = typeof module !== "undefined" ? require("./data.js") : DATA;
+
+  // ---- 무작위: 판의 씨앗에서만 나온다. 쓰는 곳마다 줄기를 나눠 서로 밀리지 않게 한다
+  function stream(seed, name) {
+    let h = 2166136261;
+    for (const c of `${seed}/${name}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    let x = h >>> 0 || 1;
+    const next = () => {
+      x ^= x << 13;
+      x ^= x >>> 17;
+      x ^= x << 5;
+      return (x >>> 0) / 4294967296;
+    };
+    for (let i = 0; i < 8; i++) next();
+    return next;
+  }
+  const pick = (rnd, list) => list[Math.floor(rnd() * list.length)];
+  function mixed(rnd, list) {
+    const rest = [...list], out = [];
+    while (rest.length) out.push(rest.splice(Math.floor(rnd() * rest.length), 1)[0]);
+    return out;
+  }
+
+  // ---- 곳
+  const partsOf = (place) => D.joined[place] || [place];
+  const opposite = (place) => {
+    const row = D.rows.find((r) => r.includes(place));
+    return row[1 - row.indexOf(place)];
+  };
+
+  // ---- 판 만들기
+  function newGame(seed) {
+    const shapes = mixed(stream(seed, "shape"), D.shapes.map((_, i) => i));
+    const g = {
+      version: D.version,
+      seed,
+      shape: Object.fromEntries(D.words.map((w, i) => [w, shapes[i]])),
+      turnMeans: pick(stream(seed, "turn"), D.turns),
+      reply: { to: pick(stream(seed, "reply"), Object.keys(D.joined)), mark: pick(stream(seed, "reply mark"), Object.keys(D.toolFor)) },
+      letters: D.days.map((day, i) => makeDay(day, stream(seed, "day " + i))),
+      run: Object.fromEntries(D.words.map((w) => [w, 0])),
+      lit: Object.fromEntries(D.litAtStart.map((w) => [w, 0])), // 글자 → 켜진 날. 0은 처음부터
+      moves: [],
+      history: [],
+    };
+    openDay(g, 1);
+    return g;
+  }
+
+  function makeDay(day, rnd) {
+    const [first, second] = day.fresh ? mixed(rnd, day.fresh) : [];
+    let bunch = [], before = null;
+    const anywhere = () => {
+      if (!bunch.length) bunch = mixed(rnd, D.places);
+      const other = bunch.find((p) => p !== before) || bunch[0]; // 앞과 같은 곳이면 묶음의 다른 것을 먼저
+      bunch = bunch.filter((p) => p !== other);
+      return other;
+    };
+    return day.letters.map((plan) => {
+      const to = { any: anywhere, first: () => first, second: () => second }[plan.to]?.() ?? plan.to;
+      before = to;
+      const turn = !!plan.turn;
+      const barred = [to, ...partsOf(to), ...(turn ? [opposite(to)] : [])]; // 두 뜻이 같은 곳을 가리키지 않게
+      return { to, from: day.from ? pick(rnd, D.places.filter((p) => !barred.includes(p))) : null, mark: plan.mark || null, turn };
+    });
+  }
+
+  function openDay(g, day) {
+    g.day = day;
+    g.pile = g.letters[day - 1].map((letter) => ({ ...letter, returns: 0, tried: [] }));
+    g.today = { sent: 0, returns: 0, first: 0, streak: 0, best: 0 };
+  }
+  const chutes = (g) => D.rows.slice(0, D.days[g.day - 1].rows).flat();
+  const tools = (g) => D.days[g.day - 1].tools;
+  const dayDone = (g) => g.pile.length === 0;
+  function nextDay(g) {
+    if (!dayDone(g) || g.day >= D.days.length) throw new Error("no next day");
+    openDay(g, g.day + 1);
+  }
+
+  // ---- 판정
+  const goal = (g, l) => (!l.turn ? l.to : g.turnMeans === "back" ? l.from : opposite(l.to));
+  const toolNeeded = (l) => (l.mark ? D.toolFor[l.mark] : null);
+  // 가야 할 곳을 알려면 읽어야 했던 글자. 돌려보냄이면 보낸 곳, 아니면 받는 곳
+  const placeWords = (g, l) => partsOf(l.turn && g.turnMeans === "back" ? l.from : l.to);
+  // ok 맞음, place 곳이 틀림, wet·break·loose 망가짐, stuck 끼임
+  function judge(g, l, place, tool) {
+    if (place !== goal(g, l)) return "place";
+    if (tool === toolNeeded(l)) return "ok";
+    return l.mark || "stuck";
+  }
+
+  // 넣기: 곳 → 도구 → 자국 → 셈. 다음 편지는 g.pile[0]
+  function send(g, place, tool = null) {
+    if (dayDone(g)) throw new Error("pile is empty");
+    if (!chutes(g).includes(place)) throw new Error("no chute " + place);
+    if (tool !== null && !tools(g).includes(tool)) throw new Error("no tool " + tool);
+    const l = g.pile.shift();
+    const verdict = judge(g, l, place, tool);
+    const reading = placeWords(g, l).concat(l.turn ? ["turn"] : []);
+    const lit = [];
+    g.moves.push([place, tool]);
+    g.history.push({ day: g.day, letter: l, place, tool, verdict, again: l.returns > 0 });
+    if (verdict === "ok") {
+      g.today.sent++;
+      if (l.returns === 0) { // 되돌아온 적이 있으면 셈에 넣지 않는다
+        g.today.first++;
+        g.today.streak++;
+        g.today.best = Math.max(g.today.best, g.today.streak);
+        for (const w of reading.concat(l.mark || [])) {
+          g.run[w]++;
+          if (g.run[w] >= D.lit && !(w in g.lit)) {
+            g.lit[w] = g.day;
+            lit.push(w);
+          }
+        }
+      }
+    } else {
+      l.returns++;
+      l.tried.push({ place, tool, verdict });
+      g.today.returns++;
+      g.today.streak = 0;
+      if (verdict === "place") for (const w of reading) g.run[w] = 0;
+      else if (verdict !== "stuck") g.run[l.mark] = 0;
+      g.pile.push(l);
+    }
+    return { verdict, letter: l, lit, dayDone: dayDone(g) };
+  }
+
+  // ---- 공책: 본 글자마다 넣어 본 곳과 결과. 뜻은 적지 않는다. 되짚기에서 저절로 나온다
+  function notebook(g) {
+    const pages = {};
+    const note = (word, what, right) => {
+      const page = (pages[word] ||= []);
+      const same = page.find((x) => x.what === what);
+      if (!same) page.push({ what, right });
+    };
+    for (const h of g.history) {
+      if (!h.letter.turn && !D.joined[h.letter.to]) note(h.letter.to, h.place, h.verdict !== "place");
+      if (h.letter.mark && h.verdict !== "place") note(h.letter.mark, h.tool, h.verdict === "ok");
+    }
+    return D.words.filter((w) => pages[w]).map((word) => ({ word, tries: pages[word] }));
+  }
+
+  // ---- 되짚기: 씨앗과 넣은 것만으로 같은 판의 같은 자리까지 다시 푼다
+  const toRecord = (g) => ({ version: g.version, seed: g.seed, day: g.day, moves: g.moves.map((m) => [...m]) });
+  function replay(record) {
+    if (!record || record.version !== D.version || !Number.isInteger(record.seed) || !Array.isArray(record.moves)) return null;
+    try {
+      const g = newGame(record.seed);
+      for (const [place, tool] of record.moves) {
+        if (dayDone(g)) nextDay(g);
+        send(g, place, tool ?? null);
+      }
+      if (record.day === g.day + 1 && dayDone(g)) nextDay(g);
+      return record.day === g.day ? g : null;
+    } catch {
+      return null;
+    }
+  }
+
+  return { newGame, openDay, nextDay, dayDone, chutes, tools, goal, toolNeeded, judge, send, notebook, toRecord, replay, partsOf, opposite, stream, pick };
+})();
+if (typeof module !== "undefined") module.exports = RULES;
