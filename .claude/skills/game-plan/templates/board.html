@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>현황판</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f8;--panel:#fff;--ink:#1c2126;--soft:#5b656f;--line:#dde2e6;--mark:#a34a12;--done:#2f7d5b;--fill:#eceff1}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--panel:#1d2125;--ink:#e8ebee;--soft:#9fa9b3;--line:#31373d;--mark:#f0a067;--done:#74c5a0;--fill:#282d32}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:860px;margin:0 auto;padding:32px 20px 120px}
+h1{font-size:1.6rem;margin:0}
+h2{font-size:1.15rem;margin:44px 0 12px}
+h3{font-size:1rem;margin:0 0 4px}
+.soft{color:var(--soft);font-size:.9rem}
+.now{margin:20px 0 0;padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.now dl{display:grid;grid-template-columns:7.5em 1fr;gap:8px 12px;margin:0}
+.now dt{color:var(--soft)} .now dd{margin:0}
+.want{color:var(--mark);font-weight:600}
+.phase{display:grid;grid-template-columns:4em 1fr;gap:4px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.phase:first-of-type{border-top:0}
+.docs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0;padding:0;list-style:none}
+.docs li{padding:4px 10px;border-radius:6px;background:var(--fill);font-size:.85rem}
+.docs li.done{color:var(--done)} .docs li.doing{outline:2px solid var(--mark)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin:0 0 10px}
+summary{cursor:pointer;padding:14px 18px;font-weight:600}
+summary:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.item{padding:14px 18px;border-top:1px solid var(--line)}
+.item label{display:block;font-weight:600}
+textarea{width:100%;min-height:3.4em;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit;font:inherit;resize:vertical}
+table{width:100%;border-collapse:collapse;font-size:.93rem} td{padding:8px 18px;border-top:1px solid var(--line);vertical-align:top} td:first-child{width:42%;color:var(--soft)}
+.bar{position:fixed;inset:auto 0 0;background:var(--panel);border-top:1px solid var(--line)}
+.bar div{max-width:860px;margin:0 auto;padding:12px 20px;display:flex;gap:14px;align-items:center;justify-content:space-between}
+button{font:inherit;font-weight:600;padding:10px 18px;border:0;border-radius:8px;background:var(--mark);color:var(--bg);cursor:pointer;flex:none}
+button:disabled{background:var(--fill);color:var(--soft);cursor:default}
+.look{margin:0 0 26px}
+.look h3{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:8px 0 10px}
+figure{margin:0} figcaption{font-size:.85rem;color:var(--soft);margin-top:4px}
+.shots img,.shots video{display:block;width:100%;height:auto;border-radius:6px;background:var(--fill)}
+.shots audio{width:100%}
+body.gray .shots :is(img,video){filter:grayscale(1)} body.blur .shots :is(img,video){filter:blur(6px)}
+body.gray.blur .shots :is(img,video){filter:grayscale(1) blur(6px)}
+body.tiny .shots{grid-template-columns:repeat(3,96px)}
+.tools,.choices{display:flex;flex-wrap:wrap;gap:8px}
+.tools{margin:0 0 16px}
+.tools label,.choices label{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-weight:400}
+.choices label:has(input:checked){outline:2px solid var(--mark)}
+.tools input,.choices input{accent-color:var(--mark);margin:0}
+:is(.tools,.choices) label:focus-within{outline:3px solid var(--mark);outline-offset:2px}
+fieldset{border:0;margin:0;padding:0;min-width:0} legend{padding:0;font-weight:600;margin-bottom:8px}
+.ask{padding:14px 0;border-top:1px solid var(--line)}
+@media (max-width:520px){.now dl{grid-template-columns:1fr;gap:0}.now dd{margin-bottom:10px}td{padding:8px 14px}}
+</style>
+</head>
+<body>
+<main id="main"></main>
+<div class="bar"><div><span id="count" class="soft" role="status"></span><button id="copy" disabled>답 복사</button></div></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const d = JSON.parse(document.getElementById('data').textContent), main = document.getElementById('main');
+const KEY = 'board:' + d.title;
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
+const h2 = t => main.append(el('h2', {textContent: t}));
+document.title = d.title + ' 현황판';
+main.append(el('h1', {textContent: d.title}), el('p', {className: 'soft', textContent: d.made + '에 만듦. 문서가 바뀌면 다시 만들어야 해요.'}));
+
+const now = el('dl');
+const row = (k, v, want) => v && now.append(el('dt', {textContent: k}), el('dd', {textContent: v, className: want ? 'want' : ''}));
+row('정해 줄 것', d.waiting, true); row('진행 중', d.now); row('다음에 할 일', d.next);
+if (now.children.length) main.append(el('section', {className: 'now'}, now));
+
+const boxes = [], picks = [];
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} count(); };
+// 고르기 한 묶음. 덧붙일 말은 고른 뒤에만 나온다
+const choose = (id, what, options) => {
+  const name = 'p' + picks.length, note = el('textarea', {value: saved[id + '|말'] || '', placeholder: '덧붙일 말 (안 적어도 돼요)', hidden: !saved[id]});
+  note.setAttribute('aria-label', what + ' 덧붙일 말');
+  const row = el('div', {className: 'choices'}, ...options.map(o => {
+    const input = el('input', {type: 'radio', name, value: o, checked: saved[id] === o});
+    input.onchange = () => { saved[id] = o; note.hidden = false; keep(); };
+    return el('label', {}, input, o);
+  }));
+  note.oninput = () => { saved[id + '|말'] = note.value; keep(); };
+  picks.push({id, what, note});
+  return el('fieldset', {}, el('legend', {textContent: what}), row, note);
+};
+const picture = (path, title) => {
+  if (!path) return null;
+  const kind = /\.(wav|ogg|mp3)$/i.test(path) ? 'audio' : /\.(mp4|webm)$/i.test(path) ? 'video' : 'img';
+  const media = kind === 'img' ? el('a', {href: path, target: '_blank'}, el('img', {src: path, alt: title, loading: 'lazy'})) : el(kind, {src: path, controls: true, loop: kind === 'video', muted: kind === 'video'});
+  return el('figure', {}, media, el('figcaption', {textContent: title}));
+};
+if (d.looks.length) {
+  h2('나란히 보고 고르기');
+  main.append(el('div', {className: 'tools'}, ...[['gray', '흑백으로'], ['blur', '흐리게'], ['tiny', '작게']].map(([k, t]) => {
+    const input = el('input', {type: 'checkbox'}); input.onchange = () => document.body.classList.toggle(k, input.checked);
+    return el('label', {}, input, t);
+  })));
+  d.looks.forEach(x => main.append(el('section', {className: 'look'},
+    el('h3', {}, `${x.id} ${x.place}`, x.show ? el('span', {className: 'soft', textContent: x.show}) : null),
+    el('div', {className: 'shots'}, picture(x.ref, '기준'), picture(x.before, '이번 차수 전'), picture(x.after, `지금 (${x.spec})`)),
+    choose('look|' + x.id + '|' + x.spec, x.before ? '어느 쪽이 나은가요?' : '이대로 괜찮은가요?',
+      x.before ? ['지금이 낫다', '전이 낫다', '이상한 곳이 있다', '모르겠다'] : ['괜찮다', '이상한 곳이 있다', '모르겠다']))));
+}
+if (d.asks.length) {
+  h2('해 보고 고르기');
+  d.asks.forEach(x => main.append(el('div', {className: 'ask'}, choose('ask|' + x.what, (x.must ? '꼭 · ' : '') + x.what, x.choices))));
+}
+if (d.tests.length) h2('멈추는 곳에서 느낀 점');
+if (!d.tests.length && !d.asks.length && !d.looks.length) { h2('해 볼 것'); main.append(el('p', {className: 'soft', textContent: '지금 해 볼 것이 없어요.'})); }
+d.tests.forEach((t, i) => {
+  const box = el('details', {open: i === 0}, el('summary', {textContent: `${t.id} ${t.title} (${t.items.length}개)`}));
+  t.items.forEach((x, n) => {
+    const id = `${t.id}|${x.what}`, area = el('textarea', {id: `t${i}-${n}`, value: saved[id] || '', placeholder: '느낀 그대로. 비워 두면 보내지 않아요'});
+    area.oninput = () => { saved[id] = area.value; keep(); };
+    boxes.push({doc: t, what: x.what, area});
+    box.append(el('div', {className: 'item'}, el('label', {htmlFor: area.id, textContent: x.what}), x.how ? el('div', {className: 'soft', textContent: x.how}) : null, area));
+  });
+  main.append(box);
+});
+
+if (d.values.length) {
+  h2('AI가 넣은 값');
+  main.append(el('p', {className: 'soft', textContent: '말하지 않아 AI가 정한 값이에요. 다르게 하고 싶은 것만 알려 주세요.'}));
+  d.values.forEach(v => main.append(el('details', {}, el('summary', {textContent: `${v.id} ${v.title} (${v.items.length}개)`}),
+    el('table', {}, el('tbody', {}, ...v.items.map(x => el('tr', {}, el('td', {textContent: x.name}), el('td', {textContent: x.value}))))))));
+}
+const plain = (title, list) => { if (!list.length) return; h2(title); list.forEach(b => main.append(el('details', {}, el('summary', {textContent: `${b.id} (${b.items.length}개)`}), ...b.items.map(x => el('div', {className: 'item', textContent: x}))))); };
+plain('디버깅 필요', d.bugs); plain('AI가 잴 것', d.ai);
+
+h2('진행');
+d.phases.forEach(p => main.append(el('div', {className: 'phase'}, el('strong', {textContent: p.name}), el('div', {}, el('div', {textContent: p.goal}), el('div', {className: 'soft', textContent: p.state})))));
+['개발', '아트', '사운드'].forEach(kind => {
+  const list = d.docs.filter(x => x.kind === kind);
+  if (!list.length) return;
+  main.append(el('p', {className: 'soft', textContent: `${kind} 문서 ${list.filter(x => x.state === '완료').length}/${list.length} 완료`}),
+    el('ul', {className: 'docs'}, ...list.map(x => el('li', {className: x.state === '완료' ? 'done' : /진행|작업 중/.test(x.state) ? 'doing' : '', textContent: `${x.id} ${x.title}: ${x.state}`}))));
+});
+
+const button = document.getElementById('copy'), counter = document.getElementById('count');
+const filled = () => boxes.filter(b => b.area.value.trim()), picked = () => picks.filter(p => saved[p.id]);
+function count() { const n = filled().length + picked().length; counter.textContent = n ? `${n}개 답함. 복사해서 AI에게 붙여 넣으세요` : '아직 답한 것이 없어요'; button.disabled = !n; }
+button.onclick = async () => {
+  const flat = s => (s || '').trim().replace(/\s+/g, ' ');
+  const out = ["해 보고 고른 것이야. STATUS의 '모아서 물을 것'과 명세서에 옮겨 적고 다음을 이어서 해줘."];
+  if (picked().length) out.push('', ...picked().map(p => `- ${p.id.startsWith('look|') ? p.id.split('|').slice(1).join(' ') + ' ' : ''}${p.what} ${saved[p.id]}${flat(p.note.value) ? '. ' + flat(p.note.value) : ''}`));
+  let last = '';
+  filled().forEach(b => { if (b.doc.id !== last) out.push('', `${b.doc.id} ${b.doc.title}`); last = b.doc.id; out.push(`- ${b.what}: ${flat(b.area.value)}`); });
+  const text = out.join('\n');
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const a = el('textarea', {value: text}); document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }
+  counter.textContent = '복사했어요';
+};
+count();
+</script>
+</body>
+</html>

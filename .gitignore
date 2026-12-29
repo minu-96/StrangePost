@@ -1,0 +1,4 @@
+docs/board.html
+node_modules/
+dist/
+.env

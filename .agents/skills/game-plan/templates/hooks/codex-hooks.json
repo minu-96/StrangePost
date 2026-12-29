@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$|Edit|Write|mcp__.*([Uu]nity|[Gg]odot|[Uu]nreal|[Rr]oblox|[Gg]ame.?[Mm]aker|gms).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$(git rev-parse --show-toplevel)\" && python3 -c \"\" 2>/dev/null && exec python3 .agents/skills/game-plan/scripts/gate.py --codex || exec python \"$(git rev-parse --show-toplevel)/.agents/skills/game-plan/scripts/gate.py\" --codex",
+            "timeout": 15,
+            "statusMessage": "기획 승인 확인"
+          }
+        ]
+      }
+    ]
+  }
+}
