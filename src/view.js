@@ -47,7 +47,9 @@
     sea: "M5 30Q16 14 27.5 30T50 30T72.5 30T95 30 M5 54Q16 38 27.5 54T50 54T72.5 54T95 54 M5 78Q16 62 27.5 78T50 78T72.5 78T95 78",
     wood: "M20 34L34 68H6Z M20 68V84 M50 16L64 68H36Z M50 68V84 M80 34L94 68H66Z M80 68V84",
     town: "M8 82V52L28 32L48 52V82Z M54 82V42L74 22L94 42V82Z M24 82V66H32V82 M70 82V64H78V82",
-    oil: "M18 12H64L82 30V88H18Z M64 12V30H82 M50 42Q64 60 50 68Q36 60 50 42Z",
+    oil: "M18 12H64L82 30V88H18Z M64 12V30H82 M50 38Q68 60 50 72Q32 60 50 38Z",
+    drop: "M50 8Q92 62 50 92Q8 62 50 8Z",
+    waves: "M0 20Q12 8 25 20T50 20T75 20T100 20 M0 50Q12 38 25 50T50 50T75 50T100 50 M0 80Q12 68 25 80T50 80T75 80T100 80",
     pad: "M28 74Q10 72 14 54Q16 42 30 42Q34 22 54 26Q70 28 72 44Q90 46 88 62Q86 74 72 74Z",
     book: "M22 12H80V88H22Z M36 12V88 M48 34H68 M48 50H68",
     none: "M10 24H90V78H10Z M10 24L50 56L90 24", // 도구를 안 입힌 편지
@@ -69,11 +71,12 @@
   function wall(extra = "") {
     const half = D.letterOnWall.length / 2;
     const one = (w) => glyph(w, `${w in g.lit ? "lit" : ""} w-${w}`);
-    return `<div class="wall ${extra}" data-what="wall">${glyph(g.reply.to, "from")}<div class="lines"><div>${D.letterOnWall.slice(0, half).map(one).join("")}</div><div>${D.letterOnWall.slice(half).map(one).join("")}</div></div></div>`;
+    return `<div class="wall ${extra}" data-what="wall"><i class="pin"></i>${glyph(g.reply.to, "from")}<div class="lines"><div>${D.letterOnWall.slice(0, half).map(one).join("")}</div><div>${D.letterOnWall.slice(half).map(one).join("")}</div></div></div>`;
   }
 
   // ---- 화면
   function show(name, html) {
+    stopNudge();
     screen = name;
     app.className = name;
     app.innerHTML = html;
@@ -112,8 +115,14 @@
   }
 
   // 날이 바뀔 때 1초
+  // 큰 편지(시작 화면, 저녁)가 벽으로 날아가 걸린다. 걸린 자리는 낮 화면의 벽과 같다
   function dayCard() {
-    show("card", `<h1>${T.days[g.day - 1]}</h1>`);
+    const old = $(".wall.big")?.getBoundingClientRect();
+    show("card", `<div class="top">${wall()}</div><h1>${T.days[g.day - 1]}</h1>`);
+    if (old) {
+      const now = $(".wall").getBoundingClientRect();
+      move($(".wall"), [{ transform: `translate(${old.x - now.x}px, ${old.y - now.y}px) scale(${old.width / now.width})` }, { transform: "none" }], D.time.hang, { easing: "cubic-bezier(.4, 0, .2, 1)" });
+    }
     hold(D.time.card, () => dayScreen(true));
   }
   // 기다렸다가 넘어간다. 누르면 바로 넘어간다
@@ -162,10 +171,13 @@
     if (!keep || !s.cur) s.cur = { at: clock(), book: 0 };
     drawLetter();
     drawPile();
+    s.cur.help = R.markHelp(g, g.pile[0]);
+    if (s.cur.help) nudge(D.toolFor[g.pile[0].mark]);
     save();
     move($("#letter"), [{ transform: "translateY(16px)", opacity: 0 }, { transform: "none", opacity: 1 }], 100);
   }
 
+  const CRACKS = `<svg class="cracks" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M74 21L62 30L64 38 M62 30L52 27 M83 34L76 44L80 54 M76 44L68 46" vector-effect="non-scaling-stroke"/></svg>`;
   const HARM = { wet: "wet", break: "break", stuck: "stuck" };
   function drawLetter(l = g.pile[0]) {
     const harm = l.tried.map((t) => HARM[t.verdict]).filter(Boolean).pop();
@@ -174,10 +186,12 @@
     // 같은 구멍의 같은 결과는 한 번만 찍힌다
     const stamps = new Map(l.tried.map((t) => [t.place, t.verdict !== "place"]));
     box.innerHTML = `<div class="paper">
-      ${l.from ? glyph(l.from, "from") : ""}${glyph(l.to, "to", D.stroke.big)}
-      ${l.mark ? glyph(l.mark, "mark") : ""}
+      ${l.from ? `<span class="postmark">${glyph(l.from, "from")}${pic("waves", "waves", 5)}</span>` : ""}${glyph(l.to, "to", D.stroke.big)}
+      ${l.mark ? `<span class="tag">${glyph(l.mark, "mark")}</span>` : ""}
       <div class="stamps">${[...stamps].map(([p, right]) => stamp(p, right)).join("")}</div>
-      ${harm === "wet" ? `<span class="blot a"></span><span class="blot b"></span><span class="blot c"></span>` : ""}</div>
+      ${harm === "wet" ? `<span class="soak"></span>${["a", "b", "c", "d", "e"].map((c) => `<span class="drop ${c}">${pic("drop", "", 5)}</span>`).join("")}` : ""}
+      ${harm === "break" ? CRACKS : ""}</div>
+      ${harm === "break" ? `<i class="shard a"></i><i class="shard b"></i><i class="shard c"></i>` : ""}
       ${tool ? `<div class="wrap"></div>` : ""}`;
     for (const b of app.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", b.dataset.tool === tool);
   }
@@ -194,7 +208,8 @@
     if (busy || !g.pile.length) return;
     closeBook();
     const at = s.cur.at, spent = RECORD.tenth(clock() - at);
-    s.moves.push([place, tool, at, spent, s.cur.book, 0]);
+    s.moves.push([place, tool, at, spent, s.cur.book, s.cur.help || 0]);
+    stopNudge();
     const r = R.send(g, place, tool);
     s.cur = null;
     save();
@@ -218,8 +233,8 @@
         hole.insertAdjacentHTML("beforeend", stamp(place, true, "tock"));
       });
       if (r.lit.length) {
-        at_(into, () => lightUp(r.lit));
-        if (r.dayDone) wait = into + lit;
+        at_(into, () => lightUp(r.lit, hole));
+        wait = into + lit;
       }
     } else {
       drawPile(g.pile.length - 1);
@@ -241,14 +256,55 @@
       later.forEach(clearTimeout);
       hole.querySelector(".tock")?.remove();
       box.getAnimations().forEach((a) => a.cancel());
+      app.querySelectorAll(".ghost").forEach((e) => e.remove());
+      const hung = $(".wall");
+      hung.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+      hung.classList.remove("front");
       for (const w of r.lit) $(`.wall .w-${w}`)?.classList.add("lit");
       if (r.dayDone) evening();
       else putLetter();
     });
   }
-  function lightUp(words) {
-    $(".top .wall")?.animate([{ filter: "brightness(1)" }, { filter: "brightness(1.35)", offset: 0.3 }, { filter: "brightness(1)" }], D.time.lit);
-    for (const w of words) glow($(`.wall .w-${w}`));
+  // 넣은 구멍에서 그 글자가 벽의 같은 글자로 날아가고, 그동안 벽의 편지가 커진다
+  function lightUp(words, hole) {
+    const hung = $(".top .wall"), big = 1.5;
+    const { lit, fly } = D.time;
+    hung.classList.remove("near");
+    hung.classList.add("front");
+    const at = hung.getBoundingClientRect(), from = hole.getBoundingClientRect(), room = app.getBoundingClientRect();
+    move(hung, [{ transform: "scale(1)" }, { transform: `scale(${big})`, offset: 0.2 }, { transform: `scale(${big})`, offset: 0.85 }, { transform: "scale(1)" }], lit);
+    hung.animate([{ filter: "brightness(1)" }, { filter: "brightness(1.25)", offset: 0.4 }, { filter: "brightness(1)" }], lit);
+    words.forEach((w, i) => {
+      const goal = $(`.wall .w-${w}`), r = goal.getBoundingClientRect();
+      const x = at.x + (r.x - at.x) * big - room.x, y = at.y + (r.y - at.y) * big - room.y, size = r.width * big;
+      app.insertAdjacentHTML("beforeend", `<span class="ghost" style="left:${x}px;top:${y}px;width:${size}px;height:${size}px">${glyph(w, "", D.stroke.small)}</span>`);
+      const ghost = app.lastElementChild;
+      const start = `translate(${from.x + from.width / 2 - room.x - x - size / 2 + i * 40}px, ${from.y + from.height / 2 - room.y - y - size / 2}px) scale(1.6)`;
+      move(ghost, [{ transform: start }, { transform: "none" }], fly, { easing: "ease-in-out" }).finished.then(() => {
+        if (!ghost.isConnected) return;
+        ghost.remove();
+        goal.classList.add("lit");
+        move(goal, [{ transform: "scale(1.5)" }, { transform: "scale(1)" }], 250);
+      }, () => {});
+    });
+  }
+
+  // 맞는 도구가 들썩인다. 도구를 누르거나 편지를 넣을 때까지 가끔 다시
+  let nudging = null;
+  function nudge(t) {
+    stopNudge();
+    const thing = $(`[data-tool="${t}"]`);
+    if (!thing) return;
+    thing.classList.add("nudge");
+    const hop = () => thing.animate([0, -10, 0, -6, 0].map((y, i) => ({ transform: `translateY(${y}px) rotate(${[0, -5, 5, -3, 0][i]}deg)` })), { duration: 600, delay: 300 });
+    if (calm.matches) return; // 움직임을 줄이면 들린 채로 있다
+    hop();
+    nudging = setInterval(hop, D.time.nudge);
+  }
+  function stopNudge() {
+    clearInterval(nudging);
+    nudging = null;
+    $(".nudge")?.classList.remove("nudge");
   }
   function glow(el) {
     if (!el) return;
@@ -373,6 +429,7 @@
     const open = b.dataset.chute || b.dataset.tool;
     if (b.dataset.chute) return drop(open);
     if (b.dataset.tool) {
+      stopNudge();
       tool = tool === open ? null : open;
       return drawLetter();
     }

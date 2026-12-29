@@ -108,14 +108,19 @@ async function main() {
       await (by === "drag" ? dragTo : tap)(`[data-chute=${place}]`);
     };
 
+    // 잠깐 지나가는 모습을 찍을 때만 그 시간을 늘린다. 걸리는 시간은 timed로 화면 안에서 따로 잰다
+    const REAL = { ...D.time };
+    const slow = (t = REAL) => js(`void Object.assign(DATA.time, ${JSON.stringify(t)})`);
+    const timed = (press, seen) => js(`(async()=>{const t=performance.now();document.querySelector(${JSON.stringify(press)}).click();while(!document.querySelector(${JSON.stringify(seen)})){if(performance.now()-t>5000)return 9999;await new Promise(requestAnimationFrame)}return Math.round(performance.now()-t)})()`);
+
     // 이어 하기를 견줄 것: 글, 편지, 켜진 글자, 더미
     const same = `[document.querySelector("#app").innerText, document.querySelector("#letter").innerHTML, document.querySelectorAll("#stack i").length, ...[...document.querySelectorAll(".wall .lit")].map((e) => [...e.classList].find((c) => c.startsWith("w-")))].join("|")`;
 
     // ---- 재기: 넘침, 누를 것의 크기와 사이, 가장 작은 글
     const over = [], sizes = { button: 1e9, font: 1e9, gap: 1e9, glyph: 1e9, day: 1e9 };
     const measure = async (what) => {
-      const m = await js(`(()=>{const out=[],box=document.querySelector("#app").getBoundingClientRect();
-        const vis=[...document.querySelectorAll("#app *")].filter(e=>e.getClientRects().length&&!e.closest(".cloth,svg,.wrap,.blot,.flap"));
+      const m = await js(`(()=>{document.querySelectorAll(".thing").forEach(e=>e.getAnimations().forEach(a=>a.cancel()));const out=[],box=document.querySelector("#app").getBoundingClientRect();
+        const vis=[...document.querySelectorAll("#app *")].filter(e=>e.getClientRects().length&&!e.closest(".cloth,svg,.wrap,.drop,.shard,.ghost,.flap"));
         for(const e of vis){const r=e.getBoundingClientRect();if(r.right>box.right+1||r.left<box.left-1||r.bottom>innerHeight+1||r.top<-1)out.push(e.className||e.tagName)}
         for(const e of vis.filter(e=>e.scrollWidth>e.clientWidth+1&&e.clientWidth&&e.matches("button,p,.thing span,.story")))out.push("cut "+e.className);
         const b=[...document.querySelectorAll("button")].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect());
@@ -130,13 +135,23 @@ async function main() {
 
     // ---- 시작
     await open();
-    await wait(3200);
+    if (main) await wait(3200);
     await shot("S0");
     await measure("시작");
     check("처음에는 '일하러 가기'만", (await text(".foot")) === "일하러 가기");
+    const box = (q) => js(`(()=>{const r=document.querySelector(${JSON.stringify(q)}).getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round)})()`);
+    const large = (await box(".wall"))[2];
+    await slow({ card: 3000, hang: 1800 });
     await tap("[data-do=go]");
-    const card = await until("#letter");
-    check("날 바뀜이 1초쯤", card > 800 && card < 1400, card + "ms");
+    await wait(700);
+    const flying = (await box(".card .wall"))[2];
+    await shot("W1");
+    await wait(1200);
+    const hung = await box(".card .wall");
+    await until("#letter");
+    await slow();
+    const stay = await box(".day .wall");
+    check("시작의 편지가 줄며 날아가 낮의 벽 자리에 걸림", flying < large && flying > hung[2] && hung.join() === stay.join(), `${large} → ${flying} → ${hung} / ${stay}`);
     await wait(900);
     await shot("S1");
     await measure("1일");
@@ -149,11 +164,12 @@ async function main() {
     await ready();
     let g = await state();
     check("끌어 넣기로 첫 편지가 감", g.moves.length === 1 && g.pile.length === 4 && (await text("#left")) === "4", `${Date.now() - quick}ms`);
-    await put("sea"); // 산 편지를 바다에
+    await slow({ stay: 4000 });
+    const took = await timed("[data-chute=sea]", "#letter .stamp.wrong"); // 산 편지를 바다에
     await wait(500);
     await shot("S1r");
-    const back = await js(`({stamp:document.querySelectorAll("#letter .stamp.wrong").length,left:document.querySelector("#left").innerText})`);
-    check("0.5초 안에 도장을 달고 되돌아와 남은 수가 다시 늚", back.stamp === 1 && back.left === "4");
+    await slow();
+    check("0.5초 안에 도장을 달고 되돌아와 남은 수가 다시 늚", took < 500 && (await text("#left")) === "4", took + "ms");
     await tap("#letter"); // 누르면 바로 넘어감
     g = await state();
     check("되돌아온 동안 누르면 바로 다음 편지, 그 누름으로 넣지는 않음", g.moves.length === 2 && !(await has("#letter .stamp")));
@@ -161,22 +177,31 @@ async function main() {
     await ready();
     await put("sea");
     await ready();
+    await slow({ lit: 4000, fly: 1400 });
     await put("mount");
-    await wait(300);
-    check("산을 이어서 맞히면 벽에서 켜짐", await has(".wall .w-mount.lit"));
+    await wait(1100);
+    await shot("L1");
+    const mark = await js(`(()=>{const a=document.querySelector(".tock").getBoundingClientRect(),b=document.querySelector("[data-chute=mount]").getBoundingClientRect(),c=document.querySelector("[data-chute=mount] .slot").getBoundingClientRect(),d=document.querySelector("[data-chute=sea] .slot").getBoundingClientRect();return b.right-a.right<12&&a.top-b.top<12&&c.top===d.top})()`);
+    check("맞은 도장은 구멍의 오른쪽 위에 찍히고 그림을 밀지 않음", mark);
+    const grown = await js(`(()=>{const w=document.querySelector(".wall");return w.getBoundingClientRect().width/w.offsetWidth})()`);
+    const ghosts = await js(`document.querySelectorAll(".ghost").length`);
+    await until(".wall .w-mount.lit");
+    check("산을 이어서 맞히면 벽의 편지가 커지고 그 글자가 날아가 켜짐", grown > 1.4 && ghosts === 1, `${grown.toFixed(2)}배, ${ghosts}자`);
     await ready();
+    await slow();
+    check("켜진 뒤 날아간 글자가 남지 않음", !(await has(".ghost")) && !(await has(".wall.front")));
     g = await state();
     check("되돌아온 편지는 더미 맨 뒤에 도장을 달고 나옴", g.pile.length === 1 && g.pile[0].returns === 1 && (await has("#letter .stamp.wrong")));
     await put("mount");
     await until(".evening");
-    await wait(1500);
+    if (main) await wait(1500);
     await shot("E1");
     await measure("1일 저녁");
     check("저녁의 수", (await text(".sums")).replace(/\s+/g, " ") === "부친 편지 5 되돌아온 편지 1", await text(".sums"));
 
     // ---- 2일: 공책
-    await tap("[data-do=next]");
-    await until("#letter");
+    const card = await timed("[data-do=next]", "#letter");
+    check("날 바뀜이 1초쯤", card > 900 && card < 1300, card + "ms");
     await wait(900);
     await tap(".thing.book");
     await wait(100);
@@ -208,12 +233,15 @@ async function main() {
     await tap("[data-tool=pad]");
     await shot("T3");
     check("도구를 누르면 바뀌고, 다시 누르면 벗겨짐", (await has(".letter.in-pad")) && !(await has(".letter.in-oil")) && (await tap("[data-tool=pad]"), !(await has(".wrap"))));
+    await slow({ stay: 2500 });
     await put(R.goal(await state(), l0), "pad"); // 끼임
-    await wait(520);
+    await until(".harm-stuck");
+    await wait(450);
     await shot("H-stuck");
     check("되돌아오면 입힌 도구가 벗겨짐", !(await has(".wrap")) && (await has(".harm-stuck")));
+    await slow();
     await ready();
-    let resumed = false, returned = false, tricked = {};
+    let resumed = false, returned = false, tricked = {}, helped = false, badHelp = [];
     while (!(await has(".evening"))) {
       g = await state();
       const l = g.pile[0];
@@ -237,14 +265,29 @@ async function main() {
       } else if (l.mark === "wet" && tricked.wet === 1 && !l.returns) {
         tricked.wet = 2;
         place = R.opposite(place);
+      } else if (l.mark === "wet" && tricked.wet === 2 && !l.returns) {
+        tricked.wet = 3;
+        tool = null; // 젖음으로 두 번째 망가짐
       }
+      const help = R.markHelp(g, l), shown = await js(`document.querySelector(".nudge")?.dataset.tool || ""`);
+      if (help && !helped) await shot("N3");
+      helped ||= help > 0;
+      if (shown !== (help ? D.toolFor[l.mark] : "")) badHelp.push(`${l.mark} ${help} ${shown}`);
+      const showBreak = l.mark === "break" && !l.returns && tricked.break === 1;
+      if (showBreak) await slow({ stay: 2500 });
       await put(place, tool);
-      await wait(520);
-      if (l.mark === "break" && !l.returns && tricked.break === 1 && (await has(".harm-break"))) await shot("H-break"), (tricked.break = 2);
+      if (showBreak) {
+        await until(".harm-break");
+        await wait(450);
+        await shot("H-break");
+        await slow();
+        tricked.break = 2;
+      }
       await ready();
     }
     check("껐다 켜도 그 편지부터 그대로", resumed);
-    await wait(1500);
+    check("같은 표시로 두 번 망가지면 맞는 도구만 들썩이고, 해낸 뒤에는 멈춤", helped && !badHelp.length, badHelp.join(" / "));
+    if (main) await wait(1500);
     await shot("E3");
     await measure("3일 저녁");
     check("셋째 날 저녁에 닿음", (await state()).day === 3 && R.dayDone(await state()), (await text(".sums")).replace(/\n+/g, ", "));
@@ -263,6 +306,7 @@ async function main() {
     const counted = spawnSync("python3", [path.join(root, ".claude/skills/game-plan/scripts/balance.py"), sheet], { encoding: "utf8" }).stdout;
     check("기록이 balance.py의 '첫판'에서 셈이 됨", (counted.match(/^\| (편지 넣기|곳 글자: 산|곳 글자: 숲|곳 글자: 마을|공책|다루는 표시: 젖음|다루는 표시: 깨짐) \|/gm) || []).length === 7);
     const news = RECORD.fromLine(line).news;
+    check("나온 도움이 젖음 줄에만 적힘", /젖음 \|.*\| 1 \| [^|]*\|$/m.test(record) && (record.match(/^\| A .*\| 1 \| [^|]*\|$/gm) || []).length === 1);
     check("새것이 나온 뒤 처음 누른 것이 남음", news.map((n) => n.what).join() === "start,chutes,book,tools" && news.every((n) => n.first), JSON.stringify(news));
 
     // ---- 처음부터, 깨진 저장, ?dev (화면 크기와 상관없으므로 한 번만)

@@ -14,15 +14,15 @@ const RECORD = (() => {
   const begin = (seed) => ({ version: D.version, seed, day: 1, clock: 0, moves: [], news: [], stray: 0, before: 0, cur: null });
   const tenth = (x) => Math.round(x * 10) / 10;
 
-  // 배울 것마다: 어느 편지가 그것인가, 무엇이 틀림인가
+  // 배울 것마다: 어느 편지가 그것인가, 무엇이 틀림인가, 도구의 도움이 가르친 것인가(곳 글자의 도움으로 세지 않게)
   const plain = (l) => !l.turn && !D.joined[l.to];
   const LEARN = {
     mount: { is: (l) => plain(l) && l.to === "mount", wrong: (v) => v === "place" },
     wood: { is: (l) => plain(l) && l.to === "wood", wrong: (v) => v === "place" },
     town: { is: (l) => plain(l) && l.to === "town", wrong: (v) => v === "place" },
-    wet: { is: (l) => l.mark === "wet", wrong: (v) => v === "wet" },
-    break: { is: (l) => l.mark === "break", wrong: (v) => v === "break" },
-    loose: { is: (l) => l.mark === "loose", wrong: (v) => v === "loose" },
+    wet: { is: (l) => l.mark === "wet", wrong: (v) => v === "wet", helped: true },
+    break: { is: (l) => l.mark === "break", wrong: (v) => v === "break", helped: true },
+    loose: { is: (l) => l.mark === "loose", wrong: (v) => v === "loose", helped: true },
     turn: { is: (l) => l.turn, wrong: (v) => v === "place" },
     joined: { is: (l) => !l.turn && !!D.joined[l.to], wrong: (v) => v === "place" },
   };
@@ -40,12 +40,12 @@ const RECORD = (() => {
     const first = steps[0];
     if (first) add("drop", first.at, first.end, s.before, first.hint, "");
     else if (onDesk) add("drop", s.cur.at, null, s.before, 0, "");
-    for (const [name, { is, wrong }] of Object.entries(LEARN)) {
+    for (const [name, { is, wrong, helped }] of Object.entries(LEARN)) {
       if (name === "wet") {
         const book = s.news.find((n) => n.what === "book");
         if (book) add("book", book.at, book.own == null ? null : book.at + book.own, 0, 0, "");
       }
-      const mine = steps.filter((x) => is(x.letter));
+      const mine = steps.filter((x) => is(x.letter)).map((x) => ({ ...x, hint: helped ? x.hint : 0 }));
       if (!mine.length) {
         if (onDesk && is(onDesk)) add(name, s.cur.at, null, 0, 0, "");
         continue;

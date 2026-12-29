@@ -130,6 +130,13 @@ const RULES = (() => {
     return { verdict, letter: l, lit, dayDone: dayDone(g) };
   }
 
+  // ---- 막혔을 때의 도움: 이 편지의 다루는 표시로 몇 번 망가져 왔나. 한 번 해낸 표시에는 다시 나오지 않는다
+  function markHelp(g, l) {
+    if (!l.mark || g.history.some((h) => h.letter.mark === l.mark && h.verdict === "ok")) return 0;
+    const spoiled = g.history.filter((h) => h.verdict === l.mark).length;
+    return D.helpAt.mark.filter((n) => spoiled >= n).length;
+  }
+
   // ---- 공책: 본 글자마다 넣어 본 곳과 결과. 뜻은 적지 않는다. 되짚기에서 저절로 나온다
   function notebook(g) {
     const pages = {};
@@ -163,6 +170,6 @@ const RULES = (() => {
     }
   }
 
-  return { newGame, openDay, nextDay, dayDone, chutes, tools, goal, toolNeeded, judge, send, notebook, toRecord, replay, partsOf, opposite, stream, pick };
+  return { newGame, openDay, nextDay, dayDone, chutes, tools, goal, toolNeeded, judge, send, markHelp, notebook, toRecord, replay, partsOf, opposite, stream, pick };
 })();
 if (typeof module !== "undefined") module.exports = RULES;
