@@ -52,6 +52,10 @@ const DATA = {
     },
   ],
 
+  // 이레째: 벽의 편지를 읽을 때 고르는 뜻 9장. 같은 글자를 이만큼 틀리면 공책이 펼쳐진다
+  meanings: ["mount", "sea", "wood", "town", "wet", "break", "loose", "back", "across"],
+  readHelpAt: 2,
+
   // 약속의 숫자. 4, 5, 6일. returns 되돌아온 편지 n통까지, closed 공책 덮고 n통까지, streak n통 이어서 한 번에
   vowFrom: 4,
   vows: { returns: [1, 2, 0], closed: [2, 3, 1], streak: [6, 5, 8] },
@@ -78,7 +82,7 @@ const DATA = {
   stroke: { big: 9, small: 12 },
   joinedAt: { scale: 0.54, top: [22, -4], bottom: [22, 50] },
 
-  lastDay: 6, // 지금 만든 마지막 날. DEV-005에서 이레째가 이어진다
+  lastDay: 7, // 편지를 읽고 답장을 부치는 날. 낮의 편지는 days의 엿새
 
   // 화면의 시간(밀리초). (AI가 넣은 값)은 기획서에 없던 것
   helpAt: { mark: [2] }, // 같은 다루는 표시로 이만큼 망가져 오면 도움 1단계(맞는 도구가 들썩임). 2단계는 DEV-006
@@ -91,6 +95,7 @@ const DATA = {
     result: 400, // 넣고 결과가 다 보일 때까지
     stay: 400, // 되돌아온 편지가 책상에 머묾
     lit: 800, // 글자가 켜짐
+    read: 1200, // 이레째에 한 마디가 떠오름
     fly: 350, // 켜진 글자가 구멍에서 벽까지 (AI가 넣은 값)
     hang: 700, // 편지가 날아가 벽에 걸림 (AI가 넣은 값)
     nudge: 3000, // 도구가 다시 들썩일 때까지 (AI가 넣은 값)

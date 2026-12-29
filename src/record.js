@@ -4,6 +4,7 @@
 //   news: 새것이 나온 뒤 처음 누른 것 { what, at, first, after, own }. after, own은 나온 뒤 지난 초(own은 그것을 처음 누른 때)
 //   stray: 꾸밈이나 빈 곳을 누른 수, before: 첫 편지를 넣기 전에 편지와 구멍이 아닌 것을 누른 수
 //   vows: 아침에 고른 약속 { day, kind(null이면 그냥 시작), untied, at, t }
+//   readAt: 이레째에 편지가 내려온 초, reads: [고른 뜻, 앞의 것이 끝난 초, 걸린 초]
 //   cur: 지금 책상의 편지 { at, book }
 "use strict";
 const RECORD = (() => {
@@ -12,7 +13,7 @@ const RECORD = (() => {
   const R = inNode ? require("./rules.js") : RULES;
   const NAMES = inNode ? require("./text.js").RECORD_NAMES : RECORD_NAMES;
 
-  const begin = (seed) => ({ version: D.version, seed, day: 1, clock: 0, moves: [], news: [], stray: 0, before: 0, vows: [], cur: null });
+  const begin = (seed) => ({ version: D.version, seed, day: 1, clock: 0, moves: [], news: [], stray: 0, before: 0, vows: [], readAt: null, reads: [], cur: null });
   const tenth = (x) => Math.round(x * 10) / 10;
 
   // 배울 것마다: 어느 편지가 그것인가, 무엇이 틀림인가, 도구의 도움이 가르친 것인가(곳 글자의 도움으로 세지 않게)
@@ -32,8 +33,8 @@ const RECORD = (() => {
   function rows(s) {
     const g = R.replay(s);
     if (!g) return [];
-    const steps = g.history.map((h, i) => ({ ...h, at: s.moves[i][2], end: s.moves[i][2] + s.moves[i][3], hint: s.moves[i][5] || 0 }));
-    const onDesk = !R.dayDone(g) && s.cur ? g.pile[0] : null;
+    const steps = g.history.filter((h) => !h.letter.reply).map((h, i) => ({ ...h, at: s.moves[i][2], end: s.moves[i][2] + s.moves[i][3], hint: s.moves[i][5] || 0 }));
+    const onDesk = !R.dayDone(g) && !g.reading && s.cur ? g.pile[0] : null;
     const out = [];
     const add = (name, met, got, wrong, hint, later) =>
       out.push(`| A | ${NAMES[name]} | ${Math.round(met)} | ${got == null ? "" : Math.round(got)} | ${wrong} | ${hint} | ${later} |`);
@@ -62,6 +63,11 @@ const RECORD = (() => {
       const alone = after.filter((l) => mine.filter((x) => x.letter === l).every((x) => x.verdict === "ok" && !x.hint));
       add(name, mine[0].at, k < 0 ? null : mine[k].end, until.filter((x) => wrong(x.verdict)).length,
         Math.max(0, ...mine.slice(0, k < 0 ? undefined : k + 1).map((x) => x.hint)), after.length ? `${alone.length}/${after.length}` : "");
+    }
+    if (g.reading && s.readAt !== null) {
+      const [, at, t] = s.reads.at(-1) || [];
+      const wrong = Object.values(g.reading.wrong).reduce((a, b) => a + b, 0);
+      add("read", s.readAt, R.readDone(g) ? at + t : null, wrong, 0, `${g.reading.first}/${D.letterOnWall.length}`);
     }
     return out;
   }

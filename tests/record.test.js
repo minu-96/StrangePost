@@ -73,6 +73,26 @@ test("되짚기 한 줄로 같은 판이 다시 풀림", () => {
   for (const bad of ["", "{", "null", '{"version":1,"seed":1}']) assert.equal(RECORD.fromLine(bad), null);
 });
 
+test("첫판 표: 편지 읽기. 답장은 다른 줄에 섞이지 않음", () => {
+  const s = RECORD.begin(9), g = R.newGame(9);
+  while (g.day < 7) {
+    while (!R.dayDone(g)) {
+      s.moves.push([R.goal(g, g.pile[0]), R.toolNeeded(g.pile[0]), 1, 1, 0, 0]);
+      R.send(g, ...s.moves.at(-1));
+    }
+    R.nextDay(g);
+  }
+  s.day = 7;
+  s.readAt = 500;
+  const before = RECORD.rows(s).filter((l) => !l.includes("편지 읽기"));
+  assert.equal(row(s, "편지 읽기"), "| A | 편지 읽기 | 500 |  | 0 | 0 | 0/8 |");
+  s.reads = [["sea", 500, 2]];
+  for (const w of D.letterOnWall) s.reads.push([w === "turn" ? g.turnMeans : w, 502 + 3 * s.reads.length, 3]);
+  s.moves.push([R.opposite(g.reply.to), null, 540, 2, 0, 0]);
+  assert.equal(row(s, "편지 읽기"), "| A | 편지 읽기 | 500 | 529 | 1 | 0 | 7/8 |");
+  assert.deepEqual(RECORD.rows(s).filter((l) => !l.includes("편지 읽기")), before);
+});
+
 test("첫판 표: 약속은 처음 카드가 나온 때와 고른 때", () => {
   const { s } = playThree((g, l) => [R.goal(g, l), R.toolNeeded(l), 2]);
   assert.equal(row(s, "약속"), undefined);

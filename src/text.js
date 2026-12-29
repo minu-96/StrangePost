@@ -16,6 +16,10 @@ const TEXT = {
   sent: "부친 편지 {n}",
   returned: "되돌아온 편지 {n}",
   next: "다음 날",
+  last: ["오늘은 부칠 편지가 없다.", "이제 이 편지를 읽어 보자."],
+  sender: "보낸 곳이 적혀 있다.",
+  replied: "답장이 떠났다.",
+  alphabet: "이 마을의 글자",
   copy: "기록 복사",
   copied: "복사했어요",
   again: "처음부터",
@@ -46,5 +50,6 @@ const RECORD_NAMES = {
   vow: "약속",
   turn: "돌리는 표시",
   joined: "포갠 글자",
+  read: "편지 읽기",
 };
 if (typeof module !== "undefined") module.exports = { TEXT, RECORD_NAMES };

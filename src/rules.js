@@ -73,12 +73,33 @@ const RULES = (() => {
     g.pile = g.letters[day - 1].map((letter) => ({ ...letter, returns: 0, tried: [] }));
     g.today = { sent: 0, returns: 0, first: 0, streak: 0, best: 0 };
   }
-  const chutes = (g) => D.rows.slice(0, D.days[g.day - 1].rows).flat();
-  const tools = (g) => D.days[g.day - 1].tools;
+  const setup = (g) => D.days[Math.min(g.day, D.days.length) - 1]; // 이레째의 구멍과 도구는 여섯째 날과 같다
+  const chutes = (g) => D.rows.slice(0, setup(g).rows).flat();
+  const tools = (g) => setup(g).tools;
   const dayDone = (g) => g.pile.length === 0;
   function nextDay(g) {
-    if (!dayDone(g) || g.day >= D.days.length) throw new Error("no next day");
-    openDay(g, g.day + 1);
+    if (!dayDone(g) || g.day >= D.lastDay) throw new Error("no next day");
+    if (g.day < D.days.length) return openDay(g, g.day + 1);
+    // 이레째: 벽의 편지를 읽은 다음 답장 한 통. 봉투에는 다루는 표시만 있고, 갈 곳은 벽의 편지에 적힌 보낸 곳이다
+    g.day = D.lastDay;
+    g.reading = { at: 0, wrong: {}, first: 0 };
+    g.pile = [{ to: g.reply.to, from: null, mark: g.reply.mark, turn: false, reply: true, returns: 0, tried: [] }];
+    g.today = { sent: 0, returns: 0, first: 0, streak: 0, best: 0 };
+  }
+
+  // ---- 이레째의 읽기: 글자 8개를 차례로. 맞으면 다음 글자로 간다
+  const readDone = (g) => !!g.reading && g.reading.at >= D.letterOnWall.length;
+  function read(g, meaning) {
+    if (!g.reading || readDone(g)) throw new Error("nothing to read");
+    if (!D.meanings.includes(meaning)) throw new Error("no meaning " + meaning);
+    const word = D.letterOnWall[g.reading.at];
+    (g.reads ||= []).push(meaning);
+    const ok = meaning === (word === "turn" ? g.turnMeans : word);
+    if (ok) {
+      if (!g.reading.wrong[word]) g.reading.first++;
+      g.reading.at++;
+    } else g.reading.wrong[word] = (g.reading.wrong[word] || 0) + 1;
+    return { ok, word, help: !ok && g.reading.wrong[word] >= D.readHelpAt, done: readDone(g) };
   }
 
   // ---- 판정
@@ -96,11 +117,12 @@ const RULES = (() => {
   // 넣기: 곳 → 도구 → 자국 → 셈. 다음 편지는 g.pile[0]
   function send(g, place, tool = null) {
     if (dayDone(g)) throw new Error("pile is empty");
+    if (g.reading && !readDone(g)) throw new Error("read the letter first");
     if (!chutes(g).includes(place)) throw new Error("no chute " + place);
     if (tool !== null && !tools(g).includes(tool)) throw new Error("no tool " + tool);
     const l = g.pile.shift();
     const verdict = judge(g, l, place, tool);
-    const reading = placeWords(g, l).concat(l.turn ? ["turn"] : []);
+    const reading = l.reply ? [] : placeWords(g, l).concat(l.turn ? ["turn"] : []); // 답장에는 읽을 글자가 없다
     const lit = [];
     g.moves.push([place, tool]);
     g.history.push({ day: g.day, letter: l, place, tool, verdict, again: l.returns > 0 });
@@ -110,7 +132,7 @@ const RULES = (() => {
         g.today.first++;
         g.today.streak++;
         g.today.best = Math.max(g.today.best, g.today.streak);
-        for (const w of reading.concat(l.mark || [])) {
+        for (const w of l.reply ? [] : reading.concat(l.mark || [])) {
           g.run[w]++;
           if (g.run[w] >= D.lit && !(w in g.lit)) {
             g.lit[w] = g.day;
@@ -124,7 +146,7 @@ const RULES = (() => {
       g.today.returns++;
       g.today.streak = 0;
       if (verdict === "place") for (const w of reading) g.run[w] = 0;
-      else if (verdict !== "stuck") g.run[l.mark] = 0;
+      else if (verdict !== "stuck" && !l.reply) g.run[l.mark] = 0;
       g.pile.push(l);
     }
     return { verdict, letter: l, lit, dayDone: dayDone(g) };
@@ -145,7 +167,7 @@ const RULES = (() => {
       const same = page.find((x) => x.what === what);
       if (!same) page.push({ what, right });
     };
-    for (const h of g.history) {
+    for (const h of g.history.filter((x) => !x.letter.reply)) {
       if (!h.letter.turn) note(h.letter.to, h.place, h.verdict !== "place");
       if (h.letter.mark && h.verdict !== "place") note(h.letter.mark, h.tool, h.verdict === "ok");
       // 돌리는 표시는 맞힌 편지의 받는 곳, 보낸 곳, 간 곳
@@ -177,22 +199,27 @@ const RULES = (() => {
   }
 
   // ---- 되짚기: 씨앗과 넣은 것만으로 같은 판의 같은 자리까지 다시 푼다
-  const toRecord = (g) => ({ version: g.version, seed: g.seed, day: g.day, moves: g.moves.map((m) => [...m]) });
+  // reads: 이레째에 고른 뜻. moves의 이레째 것은 답장이다
+  const toRecord = (g) => ({ version: g.version, seed: g.seed, day: g.day, moves: g.moves.map((m) => [...m]), reads: [...(g.reads || [])] });
   function replay(record) {
     if (!record || record.version !== D.version || !Number.isInteger(record.seed) || !Array.isArray(record.moves)) return null;
     try {
       const g = newGame(record.seed);
+      const open = () => {
+        nextDay(g);
+        if (g.reading) for (const r of record.reads || []) read(g, Array.isArray(r) ? r[0] : r);
+      };
       for (const [place, tool] of record.moves) {
-        if (dayDone(g)) nextDay(g);
+        if (dayDone(g)) open();
         send(g, place, tool ?? null);
       }
-      if (record.day === g.day + 1 && dayDone(g)) nextDay(g);
+      if (record.day === g.day + 1 && dayDone(g)) open();
       return record.day === g.day ? g : null;
     } catch {
       return null;
     }
   }
 
-  return { newGame, openDay, nextDay, dayDone, chutes, tools, goal, toolNeeded, judge, send, markHelp, vowChoices, vowKept, notebook, toRecord, replay, partsOf, opposite, stream, pick };
+  return { newGame, openDay, nextDay, dayDone, chutes, tools, goal, toolNeeded, judge, send, read, readDone, markHelp, vowChoices, vowKept, notebook, toRecord, replay, partsOf, opposite, stream, pick };
 })();
 if (typeof module !== "undefined") module.exports = RULES;

@@ -53,6 +53,11 @@
     string: "M50 50Q22 20 20 40Q20 58 50 50Q78 20 80 40Q80 58 50 50 M50 50L34 86 M50 50L66 86",
     streak: "M8 54L24 72L46 30 M46 58L58 72L88 28",
     closed: "M22 12H80V88H22Z M36 12V88 M22 50H80 M50 12V88",
+    crack: "M10 20H90V80H10Z M58 20L44 40L60 52L42 80",
+    scatter: "M8 44L44 26L56 58L20 74Z M54 20L88 26L80 60L62 56 M46 88L82 74",
+    back: "M34 20L12 40L34 60 M12 40H60Q88 40 88 62Q88 84 60 84H36",
+    across: "M8 50H78 M58 28L80 50L58 72 M92 16V84 M8 16V34 M8 66V84",
+    flap: "M4 6L50 50L96 6",
     arrow: "M10 50H86 M62 26L88 50L62 74",
     oil: "M18 12H64L82 30V88H18Z M64 12V30H82 M50 38Q68 60 50 72Q32 60 50 38Z",
     drop: "M50 8Q92 62 50 92Q8 62 50 8Z",
@@ -78,14 +83,16 @@
   function wall() {
     const half = D.letterOnWall.length / 2;
     const one = (w) => glyph(w, `${w in g.lit ? "lit" : ""} w-${w}`);
-    return `<div class="wall" data-what="wall"><i class="pin"></i>${glyph(g.reply.to, "from")}<div class="lines"><div>${D.letterOnWall.slice(0, half).map(one).join("")}</div><div>${D.letterOnWall.slice(half).map(one).join("")}</div></div></div>`;
+    return `<div class="wall" data-what="wall"><i class="pin"></i>${glyph(g.reply.to, `from ${g.reading && R.readDone(g) ? "lit" : ""}`)}<div class="lines"><div>${D.letterOnWall.slice(0, half).map(one).join("")}</div><div>${D.letterOnWall.slice(half).map(one).join("")}</div></div></div>`;
   }
 
   // 시작 화면과 저녁의 큰 편지: 켜진 글자의 자리에는 그 마디의 말이 함께 나온다
   function readWall() {
     const said = (w) => T.letter[w === "turn" ? g.turnMeans : w];
-    const one = (w) => `<span class="part">${glyph(w, `${w in g.lit ? "lit" : ""} w-${w}`)}${w in g.lit ? `<span class="said s-${w}">${said(w)}</span>` : ""}</span>`;
-    return `<div class="wall big" data-what="wall">${glyph(g.reply.to, "from")}<div class="parts">${D.letterOnWall.map(one).join("")}</div></div>`;
+    // 이레째에는 말이 다시 가려지고, 스스로 읽은 데까지만 나온다. 자리는 비워 두어 글자가 밀리지 않는다
+    const shown = (w, i) => (g.reading ? i < g.reading.at : w in g.lit);
+    const one = (w, i) => `<span class="part ${g.reading?.at === i ? "now" : ""}">${glyph(w, `${shown(w, i) ? "lit" : ""} w-${w}`)}${shown(w, i) || g.reading ? `<span class="said s-${w} ${shown(w, i) ? "" : "unread"}">${said(w)}</span>` : ""}</span>`;
+    return `<div class="wall big" data-what="wall">${glyph(g.reply.to, `from ${g.reading && R.readDone(g) ? "lit" : ""}`)}<div class="parts">${D.letterOnWall.map(one).join("")}</div></div>`;
   }
 
   // 지킨 약속마다 우표 한 장. 벽의 편지 옆에 붙는다
@@ -122,6 +129,7 @@
     s = waiting;
     since = document.hidden ? null : performance.now();
     if (!s.moves.length && !s.cur) return dayCard();
+    if (g.reading) return R.dayDone(g) ? ending() : g.today.returns ? dayScreen(false) : readScreen();
     if (R.dayDone(g)) return evening();
     const untouched = !g.today.sent && !g.today.returns && !s.cur; // 아침에 껐다
     if (untouched) return morning();
@@ -139,17 +147,21 @@
   // 날이 바뀔 때 1초
   // 큰 편지(시작 화면, 저녁)가 벽으로 날아가 걸린다. 걸린 자리는 낮 화면의 벽과 같다
   function dayCard() {
-    const old = $(".wall.big")?.getBoundingClientRect();
-    show("card", `<div class="top">${wall()}${stampsWon()}</div><h1>${T.days[g.day - 1]}</h1>`);
-    if (old) {
-      const now = $(".wall").getBoundingClientRect();
-      move($(".wall"), [{ transform: `translate(${old.x - now.x}px, ${old.y - now.y}px) scale(${old.width / now.width})` }, { transform: "none" }], D.time.hang, { easing: "cubic-bezier(.4, 0, .2, 1)" });
-    }
+    flyWall(() => show("card", `<div class="top">${wall()}${stampsWon()}</div><h1>${T.days[g.day - 1]}</h1>`));
     hold(D.time.card, morning);
+  }
+  // 화면을 바꾸면서 벽의 편지를 앞의 자리에서 새 자리로 옮긴다
+  function flyWall(change) {
+    const old = $(".wall")?.getBoundingClientRect();
+    change();
+    if (!old) return;
+    const now = $(".wall").getBoundingClientRect();
+    move($(".wall"), [{ transform: `translate(${old.x - now.x}px, ${old.y - now.y}px) scale(${old.width / now.width})` }, { transform: "none" }], D.time.hang, { easing: "cubic-bezier(.4, 0, .2, 1)" });
   }
 
   // 약속이 있는 날의 아침이면 먼저 고른다
   function morning() {
+    if (g.reading) return readScreen();
     const choices = R.vowChoices(g.day, s.vows);
     if (!choices.length || s.vows.some((v) => v.day === g.day && v.t !== null)) return dayScreen(true);
     s.day = g.day;
@@ -165,6 +177,50 @@
     vow.t = RECORD.tenth(clock() - vow.at);
     dayScreen(true);
   }
+  // ---- 이레째: 편지를 읽고 답장을 부친다
+  const MEANING = { wet: "drop", break: "crack", loose: "scatter" };
+  const meaningPic = (m) => pic(MEANING[m] || m, "", 7);
+  const envelope = () => `<button class="envelope" data-do="reply"><span class="paper">${pic("flap", "flapline", 2)}<span class="tag">${glyph(g.reply.mark, "mark")}</span></span></button>`;
+  function readScreen() {
+    s.day = g.day;
+    if (s.readAt === null) s.readAt = clock();
+    save();
+    const done = R.readDone(g);
+    flyWall(() => show("read", `<div class="letterbox">${readWall()}<button class="page" data-do="shut" hidden></button></div>
+      <div class="story">${(done ? [T.sender] : T.last).map((t, i) => `<p style="animation-delay:${i * D.time.line}ms">${t}</p>`).join("")}</div>
+      ${done ? envelope() : `<div class="tray">${D.meanings.map((m) => `<button data-do="mean" data-mean="${m}">${meaningPic(m)}</button>`).join("")}</div>`}`));
+  }
+  function pickMeaning(m, button) {
+    closeBook();
+    const last = s.reads.at(-1), at = last ? RECORD.tenth(last[1] + last[2]) : s.readAt;
+    s.reads.push([m, at, RECORD.tenth(clock() - at)]);
+    const r = R.read(g, m);
+    save();
+    if (!r.ok) {
+      move(button, [0, -8, 8, -5, 0].map((x) => ({ transform: `translateX(${x}px)` })), 250);
+      if (r.help) openBook(0, r.word);
+      return;
+    }
+    // 말이 떠오르는 동안 다른 것은 움직이지 않는다
+    const said = $(`.s-${r.word}`);
+    $(`.wall .w-${r.word}`).classList.add("lit");
+    $(".part.now").classList.remove("now");
+    said.classList.remove("unread");
+    move(said, [{ opacity: 0 }, { opacity: 1 }], D.time.read);
+    hold(D.time.read, () => {
+      said.getAnimations().forEach((a) => a.finish());
+      if (r.done) readScreen();
+      else app.querySelectorAll(".part")[g.reading.at].classList.add("now");
+    });
+  }
+  function ending() {
+    s.cur = null;
+    save();
+    show("end", `<h1>${T.replied}</h1>
+      <div class="alphabet"><h2>${T.alphabet}</h2><div>${D.letterOnWall.map((w) => `<span>${glyph(w, "lit")}${meaningPic(w === "turn" ? g.turnMeans : w)}</span>`).join("")}</div>${stampsWon()}</div>
+      <div class="foot">${againButton()}<button class="next" data-do="copy">${T.copy}</button></div>`);
+  }
+
   const tied = () => s.vows.some((v) => v.day === g.day && v.kind === "closed" && !v.untied);
   // 기다렸다가 넘어간다. 누르면 바로 넘어간다
   function hold(ms, then) {
@@ -188,12 +244,12 @@
   const cloth = `<span class="cloth"></span>`;
 
   function dayScreen(opening) {
-    const fresh = opening ? newThings(g.day) : { rows: 9, tools: [], book: false };
+    const fresh = opening && !g.reading ? newThings(g.day) : { rows: 9, tools: [], book: false };
     const chute = (p, i) => `<button class="chute" data-chute="${p}" data-what="chute:${p}">
       <span class="face">${pic(p, "pic")}${p === "sea" ? `<span class="plate">${glyph("sea")}</span>` : ""}</span>
       <span class="slot"><span class="flap"></span></span>${i >= fresh.rows * 2 ? cloth : ""}</button>`;
     show("day", `
-      <div class="top">${wall()}${stampsWon()}<div class="pile" data-what="pile"><p>${T.left} <b id="left"></b></p><div id="stack"></div></div></div>
+      <div class="top">${wall()}${stampsWon()}${g.reading ? "" : `<div class="pile" data-what="pile"><p>${T.left} <b id="left"></b></p><div id="stack"></div></div>`}</div>
       <div class="chutes">${R.chutes(g).map(chute).join("")}<button class="page" data-do="page" data-what="page" hidden></button></div>
       <div class="desk"><div id="letter" data-what="letter"></div></div>
       <div class="bar">${R.tools(g).map((t) => `<button class="thing" data-tool="${t}" data-what="tool:${t}" aria-pressed="false">${pic(t)}${named(firstDayOf(t)) ? `<span>${T.tools[t]}</span>` : ""}${fresh.tools.includes(t) ? cloth : ""}</button>`).join("")}
@@ -229,7 +285,7 @@
     // 같은 구멍의 같은 결과는 한 번만 찍힌다
     const stamps = new Map(l.tried.map((t) => [t.place, t.verdict !== "place"]));
     box.innerHTML = `${harm === "loose" ? `<i class="sheet a"></i><i class="sheet b"></i><i class="sheet c"></i>` : ""}<div class="paper">
-      ${l.from ? `<span class="postmark">${glyph(l.from, "from")}${pic("waves", "waves", 5)}</span>` : ""}${glyph(l.to, "to", D.stroke.big)}
+      ${l.from ? `<span class="postmark">${glyph(l.from, "from")}${pic("waves", "waves", 5)}</span>` : ""}${l.reply ? pic("flap", "flapline", 2) : glyph(l.to, "to", D.stroke.big)}
       ${l.mark ? `<span class="tag">${glyph(l.mark, "mark")}</span>` : ""}
       ${l.turn ? `<span class="tag turn">${glyph("turn", "mark")}</span>` : ""}
       <div class="stamps ${stamps.size > 4 ? "many" : ""}">${[...stamps].map(([p, right]) => stamp(p, right)).join("")}</div>
@@ -240,6 +296,7 @@
     for (const b of app.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", b.dataset.tool === tool);
   }
   function drawPile(n = g.pile.length) {
+    if (g.reading) return; // 답장은 더미가 없다
     $("#left").textContent = n;
     const thick = n ? 1 + D.pileSteps.filter((x) => n >= x).length : 0;
     $("#stack").innerHTML = "<i></i>".repeat(thick);
@@ -288,7 +345,7 @@
         tool = null;
         drawLetter(r.letter);
         drawPile();
-        move($("#left"), [{ transform: "scale(1)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], 300);
+        if ($("#left")) move($("#left"), [{ transform: "scale(1)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], 300);
         move(box, [{ transform: inside, opacity: 1 }, { transform: "none", opacity: 1 }], result - into * 1.5);
       });
       if (!only) {
@@ -306,7 +363,8 @@
       hung.getAnimations({ subtree: true }).forEach((a) => a.cancel());
       hung.classList.remove("front");
       for (const w of r.lit) $(`.wall .w-${w}`)?.classList.add("lit");
-      if (r.dayDone) evening();
+      if (r.dayDone && g.reading) ending();
+      else if (r.dayDone) evening();
       else putLetter();
     });
   }
@@ -360,17 +418,18 @@
   // ---- 공책
   // 한 장에 여섯 줄. 돌리는 표시는 맞힌 편지마다 한 줄: 보낸 곳(소인)과 받는 곳, 간 곳
   let leaf = 0, leaves = 1;
-  function openBook(to = 0) {
+  // word를 주면 그 글자가 적힌 장을 펴고 그 줄을 짚는다
+  function openBook(to = 0, word = null) {
     const page = $(".page");
     if (!page) return;
     const lines = R.notebook(g).flatMap((p) =>
       p.word === "turn"
-        ? p.turned.map((x, i) => `${i ? `<span class="glyph"></span>` : glyph("turn")}<span class="tries went"><span class="postmark">${glyph(x.from)}</span>${glyph(x.to, "to")}${pic("arrow", "arrow", 8)}${stamp(x.went, true)}</span>`)
-        : [`${glyph(p.word)}<span class="tries">${p.tries.map((t) => stamp(t.what || "none", t.right)).join("")}</span>`]);
+        ? p.turned.map((x, i) => ({ word: p.word, html: `${i ? `<span class="glyph"></span>` : glyph("turn")}<span class="tries went"><span class="postmark">${glyph(x.from)}</span>${glyph(x.to, "to")}${pic("arrow", "arrow", 8)}${stamp(x.went, true)}</span>` }))
+        : [{ word: p.word, html: `${glyph(p.word)}<span class="tries">${p.tries.map((t) => stamp(t.what || "none", t.right)).join("")}</span>` }]);
     leaves = Math.max(1, Math.ceil(lines.length / D.bookRows));
-    leaf = to;
+    leaf = word ? Math.max(0, Math.floor(lines.findIndex((l) => l.word === word) / D.bookRows)) : to;
     const here = lines.slice(leaf * D.bookRows, (leaf + 1) * D.bookRows);
-    page.innerHTML = Array.from({ length: D.bookRows }, (_, i) => `<span class="line">${here[i] || ""}</span>`).join("")
+    page.innerHTML = Array.from({ length: D.bookRows }, (_, i) => `<span class="line ${word && here[i]?.word === word ? "here" : ""}">${here[i]?.html || ""}</span>`).join("")
       + (leaves > 1 ? `<span class="dots">${Array.from({ length: leaves }, (_, i) => `<i class="${i === leaf ? "on" : ""}"></i>`).join("")}</span>${leaf + 1 < leaves ? `<span class="corner"></span>` : ""}` : "");
     page.hidden = false;
     if (s.cur) s.cur.book = 1;
@@ -379,14 +438,13 @@
 
   // ---- 저녁
   function evening() {
-    const last = g.day >= D.lastDay;
     const today = Object.keys(g.lit).filter((w) => g.lit[w] === g.day);
     const won = kept().find((v) => v.day === g.day);
     save();
     show("evening", `<div class="hangs">${readWall()}${stampsWon()}</div>
       <div class="sums">${won ? `<p class="keptline">${postage(won.kind)}${T.kept}</p>` : ""}<p>${say(T.sent, g.today.sent)}</p><p>${say(T.returned, g.today.returns)}</p></div>
-      ${last ? "" : `<div class="hidden-thing d${g.day}"><i></i></div>`}
-      <div class="foot">${last ? `${againButton()}<button class="next" data-do="copy">${T.copy}</button>` : `<button class="next" data-do="next">${T.next}</button>`}</div>`);
+      ${g.day < D.days.length ? `<div class="hidden-thing d${g.day}"><i></i></div>` : ""}
+      <div class="foot"><button class="next" data-do="next">${T.next}</button></div>`);
     // 오늘 켜진 것은 글자가 켜진 다음 말이 떠오른다. 말의 자리는 처음부터 비워 두어 밀리지 않는다
     for (const w of today) {
       $(`.wall .w-${w}`).classList.remove("lit");
@@ -495,6 +553,9 @@
     const act = {
       go, copy, next: () => { R.nextDay(g); dayCard(); },
       vow: () => pickVow(b.dataset.kind),
+      mean: () => pickMeaning(b.dataset.mean, b),
+      reply: () => flyWall(() => dayScreen(false)),
+      shut: closeBook,
       book: () => {
         if (tied()) { // 한 번 누르면 알려 주고, 한 번 더 누르면 풀린다
           const note = $(".tienote");

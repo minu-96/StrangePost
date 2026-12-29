@@ -109,6 +109,50 @@ test("날마다의 편지와 짝: 씨앗 1,000개", () => {
   for (const [k, n] of Object.entries(seen)) assert.ok(n > SEEDS * 0.45 && n < SEEDS * 0.55, `${k} ${n}`);
 });
 
+// 첫날부터 답장까지. 걸음마다 저장했다 이어도 같은지 본다
+test("스모크: 첫날부터 답장까지, 어디서 끊어도 같은 판", () => {
+  const means = new Set(), places = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    let g = R.newGame(seed);
+    const again = () => {
+      const back = R.replay(JSON.parse(JSON.stringify(R.toRecord(g))));
+      assert.deepEqual(back, g);
+      g = back;
+    };
+    while (g.day < 7) {
+      while (!R.dayDone(g)) R.send(g, R.goal(g, g.pile[0]), R.toolNeeded(g.pile[0]));
+      R.nextDay(g);
+    }
+    again();
+    assert.throws(() => R.send(g, g.reply.to, null), "읽기 전에는 답장을 못 부침");
+    const lit = { ...g.lit }, book = R.notebook(g);
+    assert.equal(R.read(g, "loose").ok, false);
+    again();
+    assert.deepEqual(R.read(g, "sea"), { ok: false, word: "town", help: true, done: false });
+    for (const w of D.letterOnWall) {
+      assert.equal(R.readDone(g), false);
+      assert.equal(R.read(g, w === "turn" ? g.turnMeans : w).ok, true);
+      again();
+    }
+    assert.ok(R.readDone(g));
+    assert.equal(g.reading.first, 7);
+    assert.throws(() => R.read(g, "sea"));
+    const wrong = R.opposite(g.reply.to);
+    assert.equal(R.send(g, wrong, R.toolNeeded(g.pile[0])).verdict, "place");
+    again();
+    assert.equal(R.send(g, g.reply.to, null).verdict, g.reply.mark);
+    const end = R.send(g, g.reply.to, R.toolNeeded(g.pile[0]));
+    assert.equal(end.verdict, "ok");
+    assert.ok(end.dayDone && R.dayDone(g));
+    again();
+    assert.deepEqual([g.lit, R.notebook(g)], [lit, book], "답장은 켜짐과 공책을 바꾸지 않음");
+    assert.throws(() => R.nextDay(g));
+    means.add(g.turnMeans);
+    places.add(g.reply.to);
+  }
+  assert.equal(means.size + places.size, 4, "뜻 둘과 보낸 곳 둘을 모두 봄");
+});
+
 test("같은 씨앗이면 같은 판", () => {
   assert.deepEqual(R.newGame(77), R.newGame(77));
   assert.notDeepEqual(R.newGame(77).shape, R.newGame(78).shape);
