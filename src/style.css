@@ -69,7 +69,7 @@ svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .day > *, .card > *, .vow > * { min-height: 0; }
 .top { display: flex; justify-content: space-between; align-items: stretch; gap: 12px; }
 .pile { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; white-space: nowrap; }
-.pile b.few { font-size: 34px; line-height: 30px; }
+.pile b.few { font-size: 34px; line-height: 30px; min-width: .7em; }
 .pile b { display: inline-block; font-size: 22px; min-width: 1.3em; text-align: right; }
 #stack { width: 84px; display: flex; flex-direction: column; gap: 2px; }
 #stack i { height: 10px; background: #dddbd2; border-bottom: 2px solid #9a988f; }
