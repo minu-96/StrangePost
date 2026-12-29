@@ -139,18 +139,41 @@ const RULES = (() => {
 
   // ---- 공책: 본 글자마다 넣어 본 곳과 결과. 뜻은 적지 않는다. 되짚기에서 저절로 나온다
   function notebook(g) {
-    const pages = {};
+    const pages = {}, turned = [];
     const note = (word, what, right) => {
       const page = (pages[word] ||= []);
       const same = page.find((x) => x.what === what);
       if (!same) page.push({ what, right });
     };
     for (const h of g.history) {
-      if (!h.letter.turn && !D.joined[h.letter.to]) note(h.letter.to, h.place, h.verdict !== "place");
+      if (!h.letter.turn) note(h.letter.to, h.place, h.verdict !== "place");
       if (h.letter.mark && h.verdict !== "place") note(h.letter.mark, h.tool, h.verdict === "ok");
+      // 돌리는 표시는 맞힌 편지의 받는 곳, 보낸 곳, 간 곳
+      if (h.letter.turn && h.verdict === "ok" && turned.length < D.bookTurns) {
+        pages.turn ||= [];
+        turned.push({ to: h.letter.to, from: h.letter.from, went: h.place });
+      }
     }
     // 처음 넣어 본 차례대로. 정해진 차례로 늘어놓으면 차례가 뜻을 알려 준다
-    return Object.entries(pages).map(([word, tries]) => ({ word, tries }));
+    return Object.entries(pages).map(([word, tries]) => (word === "turn" ? { word, turned } : { word, tries }));
+  }
+
+  // ---- 약속: 4, 5, 6일 아침에 셋 중 하나나 그냥 시작. 어제 고른 것은 쉰다
+  // vows: [{ day, kind(null이면 그냥 시작), untied(공책의 끈을 풂) }]
+  const vowNumber = (kind, day) => D.vows[kind][day - D.vowFrom];
+  function vowChoices(day, vows) {
+    const yesterday = vows.find((v) => v.day === day - 1)?.kind;
+    return Object.keys(D.vows).filter((k) => vowNumber(k, day) !== undefined && k !== yesterday).map((kind) => ({ kind, n: vowNumber(kind, day) }));
+  }
+  function vowKept(g, vow) {
+    if (!vow.kind || vow.untied) return false;
+    let returns = 0, streak = 0, best = 0;
+    for (const h of g.history.filter((x) => x.day === vow.day)) {
+      if (h.verdict !== "ok") returns++, (streak = 0);
+      else if (!h.again) best = Math.max(best, ++streak);
+    }
+    const n = vowNumber(vow.kind, vow.day);
+    return vow.kind === "streak" ? best >= n : returns <= n;
   }
 
   // ---- 되짚기: 씨앗과 넣은 것만으로 같은 판의 같은 자리까지 다시 푼다
@@ -170,6 +193,6 @@ const RULES = (() => {
     }
   }
 
-  return { newGame, openDay, nextDay, dayDone, chutes, tools, goal, toolNeeded, judge, send, markHelp, notebook, toRecord, replay, partsOf, opposite, stream, pick };
+  return { newGame, openDay, nextDay, dayDone, chutes, tools, goal, toolNeeded, judge, send, markHelp, vowChoices, vowKept, notebook, toRecord, replay, partsOf, opposite, stream, pick };
 })();
 if (typeof module !== "undefined") module.exports = RULES;

@@ -52,7 +52,8 @@ const DATA = {
     },
   ],
 
-  // 약속의 숫자. 4, 5, 6일
+  // 약속의 숫자. 4, 5, 6일. returns 되돌아온 편지 n통까지, closed 공책 덮고 n통까지, streak n통 이어서 한 번에
+  vowFrom: 4,
   vows: { returns: [1, 2, 0], closed: [2, 3, 1], streak: [6, 5, 8] },
 
   // 이 마을의 글자 16개. 0~100 칸의 획
@@ -77,7 +78,7 @@ const DATA = {
   stroke: { big: 9, small: 12 },
   joinedAt: { scale: 0.54, top: [22, -4], bottom: [22, 50] },
 
-  lastDay: 3, // 지금 만든 마지막 날. DEV-004에서 6이 된다
+  lastDay: 6, // 지금 만든 마지막 날. DEV-005에서 이레째가 이어진다
 
   // 화면의 시간(밀리초). (AI가 넣은 값)은 기획서에 없던 것
   helpAt: { mark: [2] }, // 같은 다루는 표시로 이만큼 망가져 오면 도움 1단계(맞는 도구가 들썩임). 2단계는 DEV-006
@@ -98,5 +99,6 @@ const DATA = {
   pileSteps: [8, 5, 3], // 이만큼 남으면 더미가 4, 3, 2단계. 그 아래는 1단계 (AI가 넣은 값)
   drag: 8, // 이만큼(px) 움직이면 끄는 것으로 봄 (AI가 넣은 값)
   bookRows: 6, // 공책 한 장의 줄
+  bookTurns: 3, // 공책에 적는 돌리는 표시의 편지
 };
 if (typeof module !== "undefined") module.exports = DATA;

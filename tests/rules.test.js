@@ -161,6 +161,49 @@ test("되짚기: 어느 자리에서 끊어도 같은 판. 깨진 기록은 거�
     assert.equal(R.replay(bad), null);
 });
 
+test("약속: 셋의 셈, 어제 고른 것은 쉼, 끈을 풀면 깨짐", () => {
+  const kinds = (day, vows) => R.vowChoices(day, vows).map((v) => `${v.kind}${v.n}`);
+  assert.deepEqual(kinds(3, []), []);
+  assert.deepEqual(kinds(4, []), ["returns1", "closed2", "streak6"]);
+  assert.deepEqual(kinds(5, [{ day: 4, kind: "closed" }]), ["returns2", "streak5"]);
+  assert.deepEqual(kinds(6, [{ day: 4, kind: "closed" }, { day: 5, kind: null }]), ["returns0", "closed1", "streak8"]);
+  assert.deepEqual(kinds(7, []), []);
+  // 씨앗마다 아무렇게나 넣고, 그날의 셈(today)과 같은 답인지
+  const seen = {};
+  for (let seed = 1; seed <= 300; seed++) {
+    const g = R.newGame(seed), rnd = R.stream(seed, "hand"), careful = 0.75 + (seed % 5) * 0.06;
+    for (let day = 1; day <= 6; day++) {
+      if (day > 1) R.nextDay(g);
+      while (!R.dayDone(g)) R.send(g, rnd() < careful ? R.goal(g, g.pile[0]) : R.pick(rnd, R.chutes(g)), R.toolNeeded(g.pile[0]));
+      for (const { kind, n } of R.vowChoices(day, [])) {
+        const want = kind === "streak" ? g.today.best >= n : g.today.returns <= n;
+        assert.equal(R.vowKept(g, { day, kind }), want);
+        assert.equal(R.vowKept(g, { day, kind, untied: true }), false);
+        (seen[kind + day] ||= new Set()).add(want);
+      }
+      assert.equal(R.vowKept(g, { day, kind: null }), false);
+    }
+  }
+  assert.ok(Object.values(seen).every((x) => x.size === 2), "지킨 때와 못 지킨 때를 모두 봄");
+});
+
+test("공책: 돌리는 표시는 맞힌 편지 3통, 포갠 글자는 넣어 본 곳", () => {
+  const g = R.newGame(11);
+  while (g.day < 6 || !R.dayDone(g)) {
+    if (R.dayDone(g)) R.nextDay(g);
+    const l = g.pile[0];
+    if (l.turn && !l.returns) R.send(g, l.to, null); // 표시를 못 본 것처럼
+    else R.send(g, R.goal(g, l), R.toolNeeded(l));
+  }
+  const book = R.notebook(g);
+  const { turned } = book.find((p) => p.word === "turn");
+  assert.equal(turned.length, 3);
+  for (const t of turned) assert.equal(t.went, g.turnMeans === "back" ? t.from : R.opposite(t.to));
+  assert.deepEqual(book.map((p) => p.word).sort(), ["break", "cabin", "isle", "loose", "mount", "sea", "town", "turn", "wet", "wood"]);
+  const lines = book.reduce((n, p) => n + (p.turned?.length || 1), 0);
+  assert.ok(lines <= 2 * D.bookRows, `두 장에 들어감: ${lines}줄`);
+});
+
 test("공책: 넣어 본 곳과 결과만, 첫날 것부터", () => {
   const g = R.newGame(3);
   R.send(g, "mount"); // 바다 편지를 산에

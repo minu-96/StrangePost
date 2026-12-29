@@ -28,6 +28,7 @@
 
   let s = null; // 판의 기록
   let g = null; // 규칙이 다시 푼 판
+  let waiting = null; // 시작 화면에서 아직 시작하지 않은 판
   let tool = null; // 지금 입힌 것
   let screen = "start";
   let busy = null; // 결과가 나오는 동안 { finish }
@@ -47,6 +48,12 @@
     sea: "M5 30Q16 14 27.5 30T50 30T72.5 30T95 30 M5 54Q16 38 27.5 54T50 54T72.5 54T95 54 M5 78Q16 62 27.5 78T50 78T72.5 78T95 78",
     wood: "M20 34L34 68H6Z M20 68V84 M50 16L64 68H36Z M50 68V84 M80 34L94 68H66Z M80 68V84",
     town: "M8 82V52L28 32L48 52V82Z M54 82V42L74 22L94 42V82Z M24 82V66H32V82 M70 82V64H78V82",
+    isle: "M26 50L42 12L54 34 M48 50L62 22L78 50 M22 50H82 M5 68Q16 54 27.5 68T50 68T72.5 68T95 68 M5 88Q16 74 27.5 88T50 88T72.5 88T95 88",
+    cabin: "M50 4L74 40H26Z M50 40V50 M22 94V66L50 48L78 66V94Z M43 94V78H57V94",
+    string: "M50 50Q22 20 20 40Q20 58 50 50Q78 20 80 40Q80 58 50 50 M50 50L34 86 M50 50L66 86",
+    streak: "M8 54L24 72L46 30 M46 58L58 72L88 28",
+    closed: "M22 12H80V88H22Z M36 12V88 M22 50H80 M50 12V88",
+    arrow: "M10 50H86 M62 26L88 50L62 74",
     oil: "M18 12H64L82 30V88H18Z M64 12V30H82 M50 38Q68 60 50 72Q32 60 50 38Z",
     drop: "M50 8Q92 62 50 92Q8 62 50 8Z",
     waves: "M0 20Q12 8 25 20T50 20T75 20T100 20 M0 50Q12 38 25 50T50 50T75 50T100 50 M0 80Q12 68 25 80T50 80T75 80T100 80",
@@ -81,6 +88,13 @@
     return `<div class="wall big" data-what="wall">${glyph(g.reply.to, "from")}<div class="parts">${D.letterOnWall.map(one).join("")}</div></div>`;
   }
 
+  // 지킨 약속마다 우표 한 장. 벽의 편지 옆에 붙는다
+  const VOW_PIC = { returns: "none", closed: "closed", streak: "streak" };
+  const postage = (kind, cls = "") => `<span class="postage ${cls}">${pic(VOW_PIC[kind], "", 7)}</span>`;
+  const kept = () => vowsNow().filter((v) => (v.day < g.day || R.dayDone(g)) && R.vowKept(g, v));
+  const vowsNow = () => (s || waiting).vows;
+  const stampsWon = () => `<div class="won">${kept().map((v) => postage(v.kind, `v-${v.day}`)).join("")}</div>`;
+
   // ---- 화면
   function show(name, html) {
     stopNudge();
@@ -97,11 +111,10 @@
     s = null;
     g = mine ? R.replay(mine) : R.newGame(seed || newSeed());
     waiting = mine || RECORD.begin(g.seed);
-    show("start", `${readWall()}
+    show("start", `<div class="hangs">${readWall()}${stampsWon()}</div>
       <div class="story">${T.start.map((t, i) => `<p style="animation-delay:${i * D.time.line}ms">${t}</p>`).join("")}</div>
       <div class="foot">${mine ? `${againButton()}<button class="next" data-do="go">${T.resume}</button>` : `<button class="next" data-do="go">${T.begin}</button>`}</div>`);
   }
-  let waiting = null;
   const newSeed = () => 1 + Math.floor(Math.random() * 999999);
   const againButton = () => `<div class="again"><p class="note" hidden>${T.againNote}</p><button data-do="again">${T.again}</button></div>`;
 
@@ -110,6 +123,8 @@
     since = document.hidden ? null : performance.now();
     if (!s.moves.length && !s.cur) return dayCard();
     if (R.dayDone(g)) return evening();
+    const untouched = !g.today.sent && !g.today.returns && !s.cur; // 아침에 껐다
+    if (untouched) return morning();
     dayScreen(false);
   }
   function restart() {
@@ -125,13 +140,32 @@
   // 큰 편지(시작 화면, 저녁)가 벽으로 날아가 걸린다. 걸린 자리는 낮 화면의 벽과 같다
   function dayCard() {
     const old = $(".wall.big")?.getBoundingClientRect();
-    show("card", `<div class="top">${wall()}</div><h1>${T.days[g.day - 1]}</h1>`);
+    show("card", `<div class="top">${wall()}${stampsWon()}</div><h1>${T.days[g.day - 1]}</h1>`);
     if (old) {
       const now = $(".wall").getBoundingClientRect();
       move($(".wall"), [{ transform: `translate(${old.x - now.x}px, ${old.y - now.y}px) scale(${old.width / now.width})` }, { transform: "none" }], D.time.hang, { easing: "cubic-bezier(.4, 0, .2, 1)" });
     }
-    hold(D.time.card, () => dayScreen(true));
+    hold(D.time.card, morning);
   }
+
+  // 약속이 있는 날의 아침이면 먼저 고른다
+  function morning() {
+    const choices = R.vowChoices(g.day, s.vows);
+    if (!choices.length || s.vows.some((v) => v.day === g.day && v.t !== null)) return dayScreen(true);
+    s.day = g.day;
+    if (!s.vows.some((v) => v.day === g.day)) s.vows.push({ day: g.day, kind: null, untied: false, at: clock(), t: null });
+    save();
+    show("vow", `<div class="top">${wall()}${stampsWon()}</div>
+      <div class="cards"><h2>${T.vow}</h2>${choices.map((v) => `<button data-do="vow" data-kind="${v.kind}">${postage(v.kind)}<span>${say(T.vows[v.kind], v.n)}</span></button>`).join("")}</div>
+      <div class="foot"><button class="next" data-do="vow">${T.noVow}</button></div>`);
+  }
+  function pickVow(kind) {
+    const vow = s.vows.find((v) => v.day === g.day);
+    vow.kind = kind || null;
+    vow.t = RECORD.tenth(clock() - vow.at);
+    dayScreen(true);
+  }
+  const tied = () => s.vows.some((v) => v.day === g.day && v.kind === "closed" && !v.untied);
   // 기다렸다가 넘어간다. 누르면 바로 넘어간다
   function hold(ms, then) {
     const mine = { finish: () => { if (busy === mine) { busy = null; clearTimeout(timer); then(); } } };
@@ -159,11 +193,11 @@
       <span class="face">${pic(p, "pic")}${p === "sea" ? `<span class="plate">${glyph("sea")}</span>` : ""}</span>
       <span class="slot"><span class="flap"></span></span>${i >= fresh.rows * 2 ? cloth : ""}</button>`;
     show("day", `
-      <div class="top">${wall()}<div class="pile" data-what="pile"><p>${T.left} <b id="left"></b></p><div id="stack"></div></div></div>
-      <div class="chutes">${R.chutes(g).map(chute).join("")}<button class="page" data-do="book" data-what="page" hidden></button></div>
+      <div class="top">${wall()}${stampsWon()}<div class="pile" data-what="pile"><p>${T.left} <b id="left"></b></p><div id="stack"></div></div></div>
+      <div class="chutes">${R.chutes(g).map(chute).join("")}<button class="page" data-do="page" data-what="page" hidden></button></div>
       <div class="desk"><div id="letter" data-what="letter"></div></div>
       <div class="bar">${R.tools(g).map((t) => `<button class="thing" data-tool="${t}" data-what="tool:${t}" aria-pressed="false">${pic(t)}${named(firstDayOf(t)) ? `<span>${T.tools[t]}</span>` : ""}${fresh.tools.includes(t) ? cloth : ""}</button>`).join("")}
-        ${g.day >= 2 ? `<button class="thing book" data-do="book" data-what="book">${pic("book")}${named(2) ? `<span>${T.book}</span>` : ""}${fresh.book ? cloth : ""}</button>` : ""}</div>`);
+        ${tied() ? `<p class="tienote" hidden>${T.tied}</p>` : ""}${g.day >= 2 ? `<button class="thing book ${tied() ? "tied" : ""}" data-do="book" data-what="book">${pic("book")}${named(2) ? `<span>${T.book}</span>` : ""}${fresh.book ? cloth : ""}</button>` : ""}</div>`);
     if (opening) {
       s.day = g.day;
       const what = g.day === 1 ? ["start"] : [fresh.rows < D.days[g.day - 1].rows && "chutes", fresh.book && "book", fresh.tools.length && "tools"];
@@ -185,21 +219,24 @@
   }
 
   const CRACKS = `<svg class="cracks" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M74 21L62 30L64 38 M62 30L52 27 M83 34L76 44L80 54 M76 44L68 46" vector-effect="non-scaling-stroke"/></svg>`;
-  const HARM = { wet: "wet", break: "break", stuck: "stuck" };
+  // 가로세로로 묶고 위에서 매듭. 가운데 글자는 비켜 간다
+  const STRING = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M0 22H100 M80 0V100 M80 22Q66 2 62 12Q62 22 80 22Q94 2 98 12Q98 22 80 22 M80 22L70 36 M80 22L90 36" vector-effect="non-scaling-stroke"/></svg>`;
+  const HARM = { wet: "wet", break: "break", loose: "loose", stuck: "stuck" };
   function drawLetter(l = g.pile[0]) {
     const harm = l.tried.map((t) => HARM[t.verdict]).filter(Boolean).pop();
     const box = $("#letter");
     box.className = `letter ${tool ? "in-" + tool : ""} ${harm ? "harm-" + harm : ""}`;
     // 같은 구멍의 같은 결과는 한 번만 찍힌다
     const stamps = new Map(l.tried.map((t) => [t.place, t.verdict !== "place"]));
-    box.innerHTML = `<div class="paper">
+    box.innerHTML = `${harm === "loose" ? `<i class="sheet a"></i><i class="sheet b"></i><i class="sheet c"></i>` : ""}<div class="paper">
       ${l.from ? `<span class="postmark">${glyph(l.from, "from")}${pic("waves", "waves", 5)}</span>` : ""}${glyph(l.to, "to", D.stroke.big)}
       ${l.mark ? `<span class="tag">${glyph(l.mark, "mark")}</span>` : ""}
-      <div class="stamps">${[...stamps].map(([p, right]) => stamp(p, right)).join("")}</div>
+      ${l.turn ? `<span class="tag turn">${glyph("turn", "mark")}</span>` : ""}
+      <div class="stamps ${stamps.size > 4 ? "many" : ""}">${[...stamps].map(([p, right]) => stamp(p, right)).join("")}</div>
       ${harm === "wet" ? `<span class="soak"></span>${["a", "b", "c", "d", "e"].map((c) => `<span class="drop ${c}">${pic("drop", "", 5)}</span>`).join("")}` : ""}
       ${harm === "break" ? CRACKS : ""}</div>
       ${harm === "break" ? `<i class="shard a"></i><i class="shard b"></i><i class="shard c"></i>` : ""}
-      ${tool ? `<div class="wrap"></div>` : ""}`;
+      ${tool ? `<div class="wrap">${tool === "string" ? STRING : ""}</div>` : ""}`;
     for (const b of app.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", b.dataset.tool === tool);
   }
   function drawPile(n = g.pile.length) {
@@ -214,6 +251,7 @@
   function drop(place) {
     if (busy || !g.pile.length) return;
     closeBook();
+    $(".tienote")?.setAttribute("hidden", "");
     const at = s.cur.at, spent = RECORD.tenth(clock() - at);
     s.moves.push([place, tool, at, spent, s.cur.book, s.cur.help || 0]);
     stopNudge();
@@ -320,12 +358,20 @@
   }
 
   // ---- 공책
-  function openBook() {
-    const pages = R.notebook(g);
+  // 한 장에 여섯 줄. 돌리는 표시는 맞힌 편지마다 한 줄: 보낸 곳(소인)과 받는 곳, 간 곳
+  let leaf = 0, leaves = 1;
+  function openBook(to = 0) {
     const page = $(".page");
     if (!page) return;
-    const line = (p) => (p ? `${glyph(p.word)}<span class="tries">${p.tries.map((t) => stamp(t.what || "none", t.right)).join("")}</span>` : "");
-    page.innerHTML = Array.from({ length: Math.max(D.bookRows, pages.length) }, (_, i) => `<span class="line">${line(pages[i])}</span>`).join("");
+    const lines = R.notebook(g).flatMap((p) =>
+      p.word === "turn"
+        ? p.turned.map((x, i) => `${i ? `<span class="glyph"></span>` : glyph("turn")}<span class="tries went"><span class="postmark">${glyph(x.from)}</span>${glyph(x.to, "to")}${pic("arrow", "arrow", 8)}${stamp(x.went, true)}</span>`)
+        : [`${glyph(p.word)}<span class="tries">${p.tries.map((t) => stamp(t.what || "none", t.right)).join("")}</span>`]);
+    leaves = Math.max(1, Math.ceil(lines.length / D.bookRows));
+    leaf = to;
+    const here = lines.slice(leaf * D.bookRows, (leaf + 1) * D.bookRows);
+    page.innerHTML = Array.from({ length: D.bookRows }, (_, i) => `<span class="line">${here[i] || ""}</span>`).join("")
+      + (leaves > 1 ? `<span class="dots">${Array.from({ length: leaves }, (_, i) => `<i class="${i === leaf ? "on" : ""}"></i>`).join("")}</span>${leaf + 1 < leaves ? `<span class="corner"></span>` : ""}` : "");
     page.hidden = false;
     if (s.cur) s.cur.book = 1;
   }
@@ -335,9 +381,10 @@
   function evening() {
     const last = g.day >= D.lastDay;
     const today = Object.keys(g.lit).filter((w) => g.lit[w] === g.day);
+    const won = kept().find((v) => v.day === g.day);
     save();
-    show("evening", `${readWall()}
-      <div class="sums"><p>${say(T.sent, g.today.sent)}</p><p>${say(T.returned, g.today.returns)}</p></div>
+    show("evening", `<div class="hangs">${readWall()}${stampsWon()}</div>
+      <div class="sums">${won ? `<p class="keptline">${postage(won.kind)}${T.kept}</p>` : ""}<p>${say(T.sent, g.today.sent)}</p><p>${say(T.returned, g.today.returns)}</p></div>
       ${last ? "" : `<div class="hidden-thing d${g.day}"><i></i></div>`}
       <div class="foot">${last ? `${againButton()}<button class="next" data-do="copy">${T.copy}</button>` : `<button class="next" data-do="next">${T.next}</button>`}</div>`);
     // 오늘 켜진 것은 글자가 켜진 다음 말이 떠오른다. 말의 자리는 처음부터 비워 두어 밀리지 않는다
@@ -447,7 +494,20 @@
     if (b.matches(".day .wall")) return b.classList.toggle("near"); // 벽의 편지는 커지기만 한다
     const act = {
       go, copy, next: () => { R.nextDay(g); dayCard(); },
-      book: () => ($(".page").hidden ? openBook() : closeBook()),
+      vow: () => pickVow(b.dataset.kind),
+      book: () => {
+        if (tied()) { // 한 번 누르면 알려 주고, 한 번 더 누르면 풀린다
+          const note = $(".tienote");
+          if (note.hidden) return void (note.hidden = false);
+          s.vows.find((v) => v.day === g.day).untied = true;
+          note.remove();
+          b.classList.remove("tied");
+          save();
+        }
+        if ($(".page").hidden) openBook();
+        else closeBook();
+      },
+      page: () => (leaf + 1 < leaves ? openBook(leaf + 1) : closeBook()),
       again: () => {
         const note = $(".again .note");
         if (note.hidden) note.hidden = false;
@@ -498,7 +558,7 @@
     }
     s.day = day;
     since = performance.now();
-    dayScreen(true);
+    morning();
   }
 
   startScreen();

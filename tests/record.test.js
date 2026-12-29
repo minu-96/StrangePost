@@ -73,6 +73,13 @@ test("되짚기 한 줄로 같은 판이 다시 풀림", () => {
   for (const bad of ["", "{", "null", '{"version":1,"seed":1}']) assert.equal(RECORD.fromLine(bad), null);
 });
 
+test("첫판 표: 약속은 처음 카드가 나온 때와 고른 때", () => {
+  const { s } = playThree((g, l) => [R.goal(g, l), R.toolNeeded(l), 2]);
+  assert.equal(row(s, "약속"), undefined);
+  s.vows = [{ day: 4, kind: null, untied: false, at: 100, t: 7.4 }];
+  assert.equal(row(s, "약속"), "| A | 약속 | 100 | 107 | 0 | 0 |  |");
+});
+
 test("화면의 말: 기획의 표에 있는 것만, 한 덩이 20자(시작은 25자), 모두 400자 아래", () => {
   const plan = read("docs/plan.md");
   const table = plan.slice(plan.indexOf("### 화면에 나오는 말"), plan.indexOf("이 표에 없는 말이 필요하면"));
@@ -80,7 +87,7 @@ test("화면의 말: 기획의 표에 있는 것만, 한 덩이 20자(시작은 
   const all = [];
   const walk = (x) => (typeof x === "string" ? all.push(x) : Object.values(x).forEach(walk));
   walk(rest);
-  for (const t of [...start, ...all, days[0], days[6]]) assert.ok(table.includes(t.replace(" {n}", "")), t);
+  for (const t of [...start, ...all, days[0], days[6]]) assert.ok(table.includes(t) || table.includes(t.replace(" {n}", "")), t);
   for (const t of start) assert.ok(t.length <= 25, t);
   for (const t of all) assert.ok(t.length <= 20, t);
   assert.ok([...start, ...all, ...days].join("").length < 400);

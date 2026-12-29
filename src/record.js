@@ -3,6 +3,7 @@
 //   moves: [구멍, 도구, 편지가 놓인 초, 걸린 초, 공책을 열었나(0/1), 나온 도움 단계]
 //   news: 새것이 나온 뒤 처음 누른 것 { what, at, first, after, own }. after, own은 나온 뒤 지난 초(own은 그것을 처음 누른 때)
 //   stray: 꾸밈이나 빈 곳을 누른 수, before: 첫 편지를 넣기 전에 편지와 구멍이 아닌 것을 누른 수
+//   vows: 아침에 고른 약속 { day, kind(null이면 그냥 시작), untied, at, t }
 //   cur: 지금 책상의 편지 { at, book }
 "use strict";
 const RECORD = (() => {
@@ -11,7 +12,7 @@ const RECORD = (() => {
   const R = inNode ? require("./rules.js") : RULES;
   const NAMES = inNode ? require("./text.js").RECORD_NAMES : RECORD_NAMES;
 
-  const begin = (seed) => ({ version: D.version, seed, day: 1, clock: 0, moves: [], news: [], stray: 0, before: 0, cur: null });
+  const begin = (seed) => ({ version: D.version, seed, day: 1, clock: 0, moves: [], news: [], stray: 0, before: 0, vows: [], cur: null });
   const tenth = (x) => Math.round(x * 10) / 10;
 
   // 배울 것마다: 어느 편지가 그것인가, 무엇이 틀림인가, 도구의 도움이 가르친 것인가(곳 글자의 도움으로 세지 않게)
@@ -44,6 +45,10 @@ const RECORD = (() => {
       if (name === "wet") {
         const book = s.news.find((n) => n.what === "book");
         if (book) add("book", book.at, book.own == null ? null : book.at + book.own, 0, 0, "");
+      }
+      if (name === "turn" && s.vows.length) {
+        const [vow] = s.vows;
+        add("vow", vow.at, vow.t == null ? null : vow.at + vow.t, 0, 0, "");
       }
       const mine = steps.filter((x) => is(x.letter)).map((x) => ({ ...x, hint: helped ? x.hint : 0 }));
       if (!mine.length) {
