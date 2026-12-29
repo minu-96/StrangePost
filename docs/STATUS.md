@@ -1,6 +1,6 @@
 # 진행 현황: 낯선 우체국
 
-마지막 작업: 2026-12-30 / Claude Code (Opus 5.6) / v1 / DEV-001
+마지막 작업: 2026-12-30 / Claude Code (Opus 5.6) / v1 / DEV-002
 
 ## 지금
 
@@ -8,7 +8,7 @@
 - 잠금: 켬
 - 단계: 5 시험판 (재미 관문까지 DEV-001~003)
 - 진행 중: 없음
-- 다음에 할 일 1개: DEV-002
+- 다음에 할 일 1개: DEV-003
 - 결정 방식: 묻기
 - 합치기: `main`은 아직 없음. 사용자가 v1에만 푸시하라고 함. PR과 배포도 하지 않음
 
@@ -52,7 +52,7 @@
 | 문서 | 제목 | 상태 | 기획 | 앞서 끝나야 할 것 |
 |---|---|---|---|---|
 | DEV-001 | 자료와 규칙, 되짚기, 시험 | 완료 | PLAY-02, PLAY-05, SPACE-03, DRIVE-06, RISK-03, RISK-04, RISK-06, MAKE-01, MAKE-02, MAKE-06 | 없음 |
-| DEV-002 | 사람을 흉내 내 재는 도구 | 작업 전 | TELL-02, PLAY-03, SPACE-03, RISK-03, RISK-04, MAKE-06 | DEV-001 |
+| DEV-002 | 사람을 흉내 내 재는 도구 | 완료 | TELL-02, PLAY-03, SPACE-03, RISK-03, RISK-04, MAKE-06 | DEV-001 |
 | DEV-003 | 시작 화면과 1~3일 | 작업 전 | FEEL-01, TELL-01, TELL-02, TELL-03, TELL-06, TELL-07, PLAY-02, PLAY-03, PLAY-05, SPACE-03, DRIVE-01, RISK-03, RISK-04, STORY-01, MAKE-01, MAKE-02, MAKE-06 | DEV-001, DEV-002 |
 
 ## 테스트 필요
