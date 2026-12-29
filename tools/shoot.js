@@ -142,6 +142,7 @@ async function main() {
     const box = (q) => js(`(()=>{const r=document.querySelector(${JSON.stringify(q)}).getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round)})()`);
     const large = (await box(".wall"))[2];
     await slow({ card: 3000, hang: 1800 });
+    check("시작의 편지는 '바다 따라,' 한 마디만 읽힘", (await text(".parts")) === "바다 따라,", await text(".parts"));
     await tap("[data-do=go]");
     await wait(700);
     const flying = (await box(".card .wall"))[2];
@@ -197,6 +198,7 @@ async function main() {
     if (main) await wait(1500);
     await shot("E1");
     await measure("1일 저녁");
+    check("저녁의 편지에 오늘 켜진 마디가 더해짐", (await text(".parts")).replace(/\s+/g, " ") === "산 넘고, 바다 따라,", (await text(".parts")).replace(/\s+/g, " "));
     check("저녁의 수", (await text(".sums")).replace(/\s+/g, " ") === "부친 편지 5 되돌아온 편지 1", await text(".sums"));
 
     // ---- 2일: 공책
@@ -290,6 +292,8 @@ async function main() {
     if (main) await wait(1500);
     await shot("E3");
     await measure("3일 저녁");
+    const lit3 = Object.keys((await state()).lit).length;
+    check("켜진 글자 수만큼 말이 보임", (await js(`document.querySelectorAll(".said").length`)) === lit3, `${lit3}마디`);
     check("셋째 날 저녁에 닿음", (await state()).day === 3 && R.dayDone(await state()), (await text(".sums")).replace(/\n+/g, ", "));
 
     // ---- 기록 복사

@@ -18,15 +18,18 @@ svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .wall .from { width: 40px; height: 40px; }
 .wall .lines { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
 .wall .lines div { display: flex; gap: 10px; }
-.wall.big { align-self: center; justify-self: center; padding: 20px 22px 26px; }
-.wall.big .from { width: 56px; height: 56px; }
-.wall.big .glyph:not(.from) { width: 48px; height: 48px; }
-.wall.big .lines { gap: 22px; padding-top: 34px; }
+.wall.big { align-self: center; justify-self: center; flex-direction: column; gap: 14px; width: 100%; max-width: 374px; padding: 16px 20px 24px; }
+/* 편지의 글처럼 왼쪽 위부터 이어진다. 켜진 자리에는 글자 밑에 말 */
+.parts { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 16px; }
+.part { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 68px; }
+.said { font-size: 18px; line-height: 24px; white-space: nowrap; color: #000; }
+.wall.big .from { width: 48px; height: 48px; }
+.wall.big .glyph:not(.from) { width: 40px; height: 40px; }
 .wall.near { transform: scale(1.5); z-index: 5; }
 .wall.front { z-index: 7; transition: none; pointer-events: none; }
 /* 접었던 자국이 있는 편지 한 통. 벽에 걸리면 핀이 꽂힌다 */
 .wall { --fold: 50%; position: relative; background: linear-gradient(#0000 calc(var(--fold) - 1px), #0002 calc(var(--fold) - 1px) calc(var(--fold) + 1px), #0000 calc(var(--fold) + 1px)), var(--old); }
-.wall.big { --fold: 57%; }
+.wall.big { background: var(--old); }
 .pin { display: none; position: absolute; left: 50%; top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #3c3e40; }
 .top .pin { display: block; }
 .ghost { position: absolute; z-index: 8; pointer-events: none; color: #000; }

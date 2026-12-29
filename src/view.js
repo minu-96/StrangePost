@@ -68,10 +68,17 @@
   const stamp = (what, right, cls = "") => `<span class="stamp ${cls} ${right ? "right" : "wrong"}">${pic(what, "", 8)}</span>`;
 
   // 벽의 편지: 왼쪽 위에 보낸 곳, 글자 8개 두 줄
-  function wall(extra = "") {
+  function wall() {
     const half = D.letterOnWall.length / 2;
     const one = (w) => glyph(w, `${w in g.lit ? "lit" : ""} w-${w}`);
-    return `<div class="wall ${extra}" data-what="wall"><i class="pin"></i>${glyph(g.reply.to, "from")}<div class="lines"><div>${D.letterOnWall.slice(0, half).map(one).join("")}</div><div>${D.letterOnWall.slice(half).map(one).join("")}</div></div></div>`;
+    return `<div class="wall" data-what="wall"><i class="pin"></i>${glyph(g.reply.to, "from")}<div class="lines"><div>${D.letterOnWall.slice(0, half).map(one).join("")}</div><div>${D.letterOnWall.slice(half).map(one).join("")}</div></div></div>`;
+  }
+
+  // 시작 화면과 저녁의 큰 편지: 켜진 글자의 자리에는 그 마디의 말이 함께 나온다
+  function readWall() {
+    const said = (w) => T.letter[w === "turn" ? g.turnMeans : w];
+    const one = (w) => `<span class="part">${glyph(w, `${w in g.lit ? "lit" : ""} w-${w}`)}${w in g.lit ? `<span class="said s-${w}">${said(w)}</span>` : ""}</span>`;
+    return `<div class="wall big" data-what="wall">${glyph(g.reply.to, "from")}<div class="parts">${D.letterOnWall.map(one).join("")}</div></div>`;
   }
 
   // ---- 화면
@@ -90,7 +97,7 @@
     s = null;
     g = mine ? R.replay(mine) : R.newGame(seed || newSeed());
     waiting = mine || RECORD.begin(g.seed);
-    show("start", `${wall("big")}
+    show("start", `${readWall()}
       <div class="story">${T.start.map((t, i) => `<p style="animation-delay:${i * D.time.line}ms">${t}</p>`).join("")}</div>
       <div class="foot">${mine ? `${againButton()}<button class="next" data-do="go">${T.resume}</button>` : `<button class="next" data-do="go">${T.begin}</button>`}</div>`);
   }
@@ -329,11 +336,15 @@
     const last = g.day >= D.lastDay;
     const today = Object.keys(g.lit).filter((w) => g.lit[w] === g.day);
     save();
-    show("evening", `${wall("big")}
+    show("evening", `${readWall()}
       <div class="sums"><p>${say(T.sent, g.today.sent)}</p><p>${say(T.returned, g.today.returns)}</p></div>
       ${last ? "" : `<div class="hidden-thing d${g.day}"><i></i></div>`}
       <div class="foot">${last ? `${againButton()}<button class="next" data-do="copy">${T.copy}</button>` : `<button class="next" data-do="next">${T.next}</button>`}</div>`);
-    for (const w of today) $(`.wall .w-${w}`).classList.remove("lit");
+    // 오늘 켜진 것은 글자가 켜진 다음 말이 떠오른다. 말의 자리는 처음부터 비워 두어 밀리지 않는다
+    for (const w of today) {
+      $(`.wall .w-${w}`).classList.remove("lit");
+      move($(`.s-${w}`), [{ opacity: 0 }, { opacity: 1 }], 600, { delay: 600 + today.indexOf(w) * D.time.litNext });
+    }
     today.forEach((w, i) => setTimeout(() => screen === "evening" && glow($(`.wall .w-${w}`)), 300 + i * D.time.litNext));
   }
 

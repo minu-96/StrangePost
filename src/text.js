@@ -15,6 +15,18 @@ const TEXT = {
   copied: "복사했어요",
   again: "처음부터",
   againNote: "글자의 뜻이 모두 바뀌어요",
+  // 벽의 편지에 적힌 말. 켜진 글자의 것만 시작 화면과 저녁에 나온다
+  letter: {
+    town: "마을을 떠난 지 오래구나.",
+    mount: "산 넘고,",
+    wood: "숲 지나,",
+    sea: "바다 따라,",
+    wet: "비 맞지 말고,",
+    break: "조심히",
+    back: "돌아와.",
+    across: "건너와.",
+    loose: "함께 있자.",
+  },
 };
 // 화면이 아니라 복사한 기록에 적히는 이름 (기획서 MAKE-06의 표)
 const RECORD_NAMES = {
