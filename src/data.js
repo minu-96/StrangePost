@@ -76,5 +76,22 @@ const DATA = {
   ],
   stroke: { big: 9, small: 12 },
   joinedAt: { scale: 0.54, top: [22, -4], bottom: [22, 50] },
+
+  lastDay: 3, // 지금 만든 마지막 날. DEV-004에서 6이 된다
+
+  // 화면의 시간(밀리초). (AI가 넣은 값)은 기획서에 없던 것
+  time: {
+    line: 1200, // 시작 화면의 줄 사이 (AI가 넣은 값)
+    card: 1000, // 날이 바뀔 때
+    cloth: 500, // 새것의 천이 걷힘
+    into: 100, // 구멍에 들어가고 닫힘
+    result: 400, // 넣고 결과가 다 보일 때까지
+    stay: 400, // 되돌아온 편지가 책상에 머묾
+    lit: 800, // 글자가 켜짐
+    litNext: 600, // 저녁에 켜진 글자 사이 (AI가 넣은 값)
+  },
+  pileSteps: [8, 5, 3], // 이만큼 남으면 더미가 4, 3, 2단계. 그 아래는 1단계 (AI가 넣은 값)
+  drag: 8, // 이만큼(px) 움직이면 끄는 것으로 봄 (AI가 넣은 값)
+  bookRows: 6, // 공책 한 장의 줄
 };
 if (typeof module !== "undefined") module.exports = DATA;

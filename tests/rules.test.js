@@ -166,8 +166,8 @@ test("공책: 넣어 본 곳과 결과만, 첫날 것부터", () => {
   R.send(g, "mount"); // 바다 편지를 산에
   R.send(g, "mount");
   assert.deepEqual(R.notebook(g), [
-    { word: "mount", tries: [{ what: "mount", right: true }] },
     { word: "sea", tries: [{ what: "mount", right: false }] },
+    { word: "mount", tries: [{ what: "mount", right: true }] },
   ]);
   const h = R.newGame(3);
   R.openDay(h, 3);

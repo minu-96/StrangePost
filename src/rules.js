@@ -142,7 +142,8 @@ const RULES = (() => {
       if (!h.letter.turn && !D.joined[h.letter.to]) note(h.letter.to, h.place, h.verdict !== "place");
       if (h.letter.mark && h.verdict !== "place") note(h.letter.mark, h.tool, h.verdict === "ok");
     }
-    return D.words.filter((w) => pages[w]).map((word) => ({ word, tries: pages[word] }));
+    // 처음 넣어 본 차례대로. 정해진 차례로 늘어놓으면 차례가 뜻을 알려 준다
+    return Object.entries(pages).map(([word, tries]) => ({ word, tries }));
   }
 
   // ---- 되짚기: 씨앗과 넣은 것만으로 같은 판의 같은 자리까지 다시 푼다

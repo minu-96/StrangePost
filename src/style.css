@@ -1,0 +1,131 @@
+/* 임시 그림: 회색과 종이색만. 색과 분위기(FEEL-02, FEEL-03)는 재미 관문 뒤에 정한다 */
+:root { --room: #8b8d8f; --wood: #7a7c7e; --box: #a9abac; --paper: #fffdf6; --old: #c9c7bf; --ink: #26282a; --dim: #55585b; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #5d5f61; color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#app { position: relative; height: 100dvh; max-width: 480px; margin: 0 auto; background: var(--room); overflow: hidden; user-select: none; -webkit-user-select: none;
+  padding: calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); }
+.glyph { display: inline-block; width: 32px; height: 32px; flex: none; }
+
+/* 벽의 편지: 누를 것이 아니므로 그림자와 둥근 모서리가 없다 */
+.wall { display: flex; gap: 10px; background: var(--old); padding: 8px 10px; transition: transform .15s; transform-origin: 0 0; }
+.wall .glyph { color: #77756e; }
+.wall .glyph.lit { color: #000; }
+.wall .glyph svg { stroke-width: 9; }
+.wall .glyph.lit svg { stroke-width: 14; }
+.wall .from { width: 40px; height: 40px; }
+.wall .lines { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.wall .lines div { display: flex; gap: 10px; }
+.wall.big { align-self: center; justify-self: center; padding: 20px 22px 26px; }
+.wall.big .from { width: 56px; height: 56px; }
+.wall.big .glyph:not(.from) { width: 48px; height: 48px; }
+.wall.big .lines { gap: 22px; padding-top: 34px; }
+.wall.near { transform: scale(1.5); z-index: 5; }
+
+/* 단추: '다음'은 늘 아래 가운데 */
+.foot { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-bottom: 16px; }
+.foot button { min-width: 180px; min-height: 56px; border-radius: 12px; background: var(--paper); box-shadow: 0 3px 0 #0005; font-size: 18px; }
+.foot button:active { transform: translateY(2px); box-shadow: 0 1px 0 #0005; }
+.again { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.again button { background: var(--box); min-height: 48px; font-size: 16px; }
+
+.start, .evening { display: grid; justify-items: center; }
+.start { grid-template-rows: 1fr auto auto; gap: 28px; }
+.story { min-height: 96px; text-align: center; }
+.story p { line-height: 32px; opacity: 0; animation: come .6s forwards; }
+@keyframes come { to { opacity: 1; } }
+.card { display: grid; place-items: center; }
+.card h1 { font-size: 32px; font-weight: 600; }
+.evening { grid-template-rows: 1fr auto 96px auto; gap: 20px; }
+.sums { text-align: center; font-size: 18px; line-height: 1.7; }
+/* 천에 덮인 내일 것 */
+.hidden-thing { grid-row: 3; align-self: end; }
+.hidden-thing i { display: block; background: var(--dim); }
+.hidden-thing.d1 i { width: 190px; height: 84px; clip-path: polygon(4% 100%, 9% 12%, 62% 6%, 66% 58%, 90% 54%, 97% 100%); }
+.hidden-thing.d2 i { width: 170px; height: 70px; clip-path: polygon(2% 100%, 8% 40%, 42% 34%, 48% 62%, 56% 18%, 92% 26%, 98% 100%); }
+.foot { grid-row: 4; }
+.start .foot { grid-row: 3; }
+
+/* 낮 화면: 벽과 더미 / 구멍 / 편지 / 도구와 공책 */
+.day { display: grid; grid-template-rows: 15fr 46fr 27fr 12fr; gap: 24px; touch-action: none; }
+.day > * { min-height: 0; }
+.top { display: flex; justify-content: space-between; align-items: stretch; gap: 12px; }
+.pile { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; white-space: nowrap; }
+.pile b { display: inline-block; font-size: 22px; min-width: 1.3em; text-align: right; }
+#stack { width: 84px; display: flex; flex-direction: column; gap: 2px; }
+#stack i { height: 10px; background: #dddbd2; border-bottom: 2px solid #9a988f; }
+#stack i:nth-child(even) { margin: 0 4px 0 -4px; }
+
+.chutes { position: relative; display: grid; grid-template: repeat(3, 1fr) / 1fr 1fr; gap: 8px; }
+.chute { position: relative; min-width: 150px; min-height: 0; padding: 8px 10px 10px; display: flex; flex-direction: column; justify-content: space-between; background: var(--box); border-radius: 10px; box-shadow: 0 3px 0 #0004; overflow: hidden; color: #3f4245; }
+.chute.over { background: #c2c4c5; }
+.face { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.chute .pic { width: auto; height: 100%; max-height: 64px; aspect-ratio: 1; }
+.plate { background: #dddbd2; padding: 5px; display: flex; color: var(--ink); }
+.slot { height: 12px; margin-top: 6px; background: #2c2e30; }
+.flap { display: block; height: 100%; background: #6e7173; transform: scaleY(0); }
+.tock { position: absolute; right: 8px; top: 8px; animation: tock .3s; }
+@keyframes tock { 0% { transform: scale(1.6); opacity: 0; } 35% { transform: scale(.92); opacity: 1; } }
+.cloth { position: absolute; inset: 0; border-radius: inherit; background: repeating-linear-gradient(100deg, #6b6d70 0 14px, #64666a 14px 28px); animation: lift .5s ease-in .25s forwards; pointer-events: none; }
+@keyframes lift { to { transform: translateY(-105%); visibility: hidden; } }
+
+.desk { display: grid; place-items: center; }
+.letter { position: relative; width: 55%; height: 100%; max-height: 214px; cursor: grab; z-index: 3; filter: drop-shadow(0 4px 3px #0005); touch-action: none; }
+.letter.held { cursor: grabbing; filter: drop-shadow(0 12px 8px #0006); z-index: 6; }
+.paper { position: absolute; inset: 0; background: var(--paper); border-radius: 6px; overflow: hidden; }
+.letter .to { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -52px 0 0 -48px; }
+.letter .from { position: absolute; left: 10px; top: 10px; width: 28px; height: 28px; }
+.letter .mark { position: absolute; right: 10px; bottom: 10px; width: 40px; height: 40px; }
+.stamps { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 3px; }
+
+/* 도장: 온전하면 맞은 곳, 빗금이면 틀린 곳. 색이 아니라 빗금으로 구별한다 */
+.stamp { position: relative; display: inline-block; width: 34px; height: 34px; padding: 5px; border: 2px solid currentColor; border-radius: 50%; color: #4a4d50; background: #fffb; flex: none; }
+.stamp.wrong::after { content: ""; position: absolute; left: -3px; right: -3px; top: 50%; height: 3px; margin-top: -1.5px; background: #000; transform: rotate(-45deg); }
+.tock.stamp { width: 36px; height: 36px; color: #000; }
+
+/* 자국 */
+.blot { position: absolute; border-radius: 50%; background: #7d8a9466; border: 2px solid #5f6d7788; }
+.blot.a { width: 74px; height: 58px; right: -20px; top: -14px; }
+.blot.b { width: 46px; height: 60px; left: -20px; top: 38%; }
+.blot.c { width: 34px; height: 26px; right: 14px; top: 42%; }
+.harm-break .paper { border-radius: 0; clip-path: polygon(0 5%, 6% 0, 66% 0, 72% 9%, 79% 5%, 84% 17%, 92% 16%, 91% 27%, 100% 34%, 100% 100%, 5% 100%, 0 95%); }
+.harm-break .paper::before { content: ""; position: absolute; right: 0; top: 0; width: 38%; height: 38%; background: linear-gradient(225deg, #0005 30%, transparent 31% 44%, #0003 45% 48%, transparent 49% 60%, #0002 61% 64%, transparent 65%); }
+.harm-stuck .paper { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% 36%, 90% 43%, 90% 57%, 100% 64%, 100% 100%, 0 100%, 0 64%, 10% 57%, 10% 43%, 0 36%); }
+.harm-stuck .paper::before { content: ""; position: absolute; inset: 42% 0; border: solid #0004; border-width: 2px 0; }
+
+/* 입힌 모습 */
+.wrap { position: absolute; pointer-events: none; }
+.in-oil .wrap { inset: -9px; background: #e9d9a24d; border: 2px solid #8d7f55; border-radius: 4px; }
+.in-oil .wrap::after { content: ""; position: absolute; right: -2px; top: -2px; border: 17px solid; border-color: var(--room) var(--room) #8d7f55 #8d7f55; }
+.in-pad .wrap { inset: -15px; border: 19px dotted #f1f1ee; border-radius: 22px; outline: 2px solid #0002; outline-offset: -3px; }
+
+.bar { display: flex; gap: 8px; align-items: flex-end; }
+.thing { position: relative; width: 72px; height: 72px; padding: 8px 4px 4px; border-radius: 12px; background: var(--box); box-shadow: 0 3px 0 #0004; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.thing svg { width: 36px; height: 36px; flex: none; }
+.thing span:not(.cloth) { font-size: 16px; line-height: 20px; }
+.thing[aria-pressed=true] { background: #dcdedf; outline: 3px solid var(--ink); outline-offset: -3px; }
+.book { margin-left: auto; }
+
+/* 공책: 구멍을 덮고 편지는 그대로 보인다 */
+.page { position: absolute; inset: 0; z-index: 2; background: #f2f0e6; border-radius: 6px 12px 12px 6px; border-left: 14px solid #6b6d70; box-shadow: 0 3px 0 #0004; padding: 4px 14px; display: flex; flex-direction: column; }
+.line { flex: 1; min-height: 0; display: flex; align-items: center; gap: 18px; border-bottom: 1px solid #b9b6a8; }
+.line:last-child { border: 0; }
+.tries { display: flex; gap: 6px; }
+.page .stamp { width: 40px; height: 40px; }
+
+/* 작은 화면에서는 벽의 편지부터 줄인다 */
+@media (max-height: 760px) {
+  .day { grid-template-rows: 80px 1fr 180px 72px; gap: 12px; }
+  .day .wall { padding: 4px 8px; }
+  .day .wall .glyph:not(.from) { width: 30px; height: 30px; }
+  .day .wall .lines { gap: 6px; }
+}
+@media (min-width: 600px) { #app { box-shadow: 0 0 0 1px #0003; } }
+
+.record { position: fixed; inset: 10% 5%; width: 90%; height: 60%; z-index: 20; font: 16px/1.4 monospace; }
+.dev { position: absolute; left: 0; top: 0; z-index: 30; display: flex; gap: 2px; background: #000b; padding: 2px; font: 12px monospace; }
+.dev input, .dev button { font: 12px monospace; padding: 4px 6px; background: #fff; color: #000; }
+.see .glyph::after { content: attr(data-word); position: absolute; font: 11px monospace; background: #ff0; color: #000; }
+@media (prefers-reduced-motion: reduce) { .story p, .cloth, .tock { animation-duration: 1ms; animation-delay: 0s !important; } .wall { transition: none; } }
